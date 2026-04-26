@@ -21,7 +21,7 @@ export default function BeliKuotaPage() {
       try {
         const q = query(collection(db, 'packages'), where('isActive', '==', true));
         const snapshot = await getDocs(q);
-        const pkgList = snapshot.docs.map(d => ({
+        const pkgList: any[] = snapshot.docs.map(d => ({
           id: d.id,
           ...d.data()
         }));
