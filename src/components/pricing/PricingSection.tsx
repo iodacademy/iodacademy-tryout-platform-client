@@ -11,8 +11,19 @@ import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
 
+type PackageData = {
+  id: string;
+  name: string;
+  badgeLabel?: string;
+  originalPrice: number;
+  price: number;
+  quotaAmount: number;
+  isFeatured?: boolean;
+  features?: string[];
+};
+
 export default function PricingSection({ isDashboard = false }: { isDashboard?: boolean }) {
-  const [packages, setPackages] = useState<any[]>([]);
+  const [packages, setPackages] = useState<PackageData[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -23,13 +34,13 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
       try {
         const q = query(collection(db, 'packages'), where('isActive', '==', true));
         const snapshot = await getDocs(q);
-        const pkgList = snapshot.docs.map(d => ({
+        const pkgList = snapshot.docs.map((d) => ({
           id: d.id,
-          ...d.data()
+          ...(d.data() as Omit<PackageData, 'id'>),
         }));
 
         // Sorting (Silver -> Gold -> Diamond)
-        const sortOrder: any = { "Silver": 1, "Gold": 2, "Diamond": 3 };
+        const sortOrder: Record<string, number> = { Silver: 1, Gold: 2, Diamond: 3 };
         pkgList.sort((a, b) => (sortOrder[a.name] || 99) - (sortOrder[b.name] || 99));
 
         setPackages(pkgList);

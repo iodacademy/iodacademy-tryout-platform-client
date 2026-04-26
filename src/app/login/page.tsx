@@ -1,22 +1,15 @@
-'use client';
+import LoginPageClient from '@/components/auth/LoginPageClient';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import LoginScreen from '@/components/auth/LoginScreen';
-import { setClientAuthSession } from '@/lib/auth/sessionClient';
+type LoginPageProps = {
+  searchParams?: {
+    next?: string | string[];
+  };
+};
 
-export default function LoginPage() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const rawNextPath = searchParams.get('next');
+export default function LoginPage({ searchParams }: LoginPageProps) {
+  const nextParam = searchParams?.next;
+  const rawNextPath = Array.isArray(nextParam) ? nextParam[0] : nextParam;
   const nextPath = rawNextPath && rawNextPath.startsWith('/') ? rawNextPath : '/dashboard';
 
-  return (
-    <LoginScreen
-      onLogin={(user) => {
-        setClientAuthSession(user.uid, user.email);
-        router.push(nextPath);
-      }}
-    />
-  );
+  return <LoginPageClient nextPath={nextPath} />;
 }

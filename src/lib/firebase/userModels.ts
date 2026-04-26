@@ -7,6 +7,7 @@ export type QuotaTransactionType = 'credit' | 'debit';
 export type QuotaTransactionRefType = 'purchase' | 'activation' | 'expiration';
 
 export interface UserProfileDoc {
+  uid: string;
   name: string;
   email: string;
   photoURL: string;
@@ -60,6 +61,7 @@ export interface TryoutSessionDoc {
   totalScore: number;
   timeUsedSeconds: number;
   province: string;
+  updatedAt?: Timestamp;
 }
 
 export interface QuotaTransactionDoc {

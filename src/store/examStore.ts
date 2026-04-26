@@ -8,7 +8,15 @@ export interface ExamQuestion {
   text: string;
   images?: string[];
   hasImage?: boolean;
-  options: { text: string; imageUrl?: string; image?: string; score?: number; isCorrect?: boolean }[];
+  options: {
+    text: string;
+    imageUrl?: string;
+    image?: string;
+    url?: string;
+    externalUrl?: string;
+    score?: number;
+    isCorrect?: boolean;
+  }[];
   scoringType: string;
   subtestId: string;
   jenisTestId: string;

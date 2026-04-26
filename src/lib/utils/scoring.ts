@@ -4,7 +4,8 @@ import {
   type SubtestInfoMap,
   type SubtestKey,
 } from '@/data/dummy';
-import type { ExamAnswers } from '@/store/examStore';
+
+export type ScoringAnswers = Record<SubtestKey, number[]>;
 
 export interface ExamSubtestResult {
   raw: number;
@@ -26,7 +27,7 @@ export interface ExamResults {
 }
 
 export function calculateScore(
-  answers: ExamAnswers,
+  answers: ScoringAnswers,
   questions: QuestionMap,
   subtestInfo: SubtestInfoMap,
 ): ExamResults {

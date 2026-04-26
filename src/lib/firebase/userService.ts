@@ -558,11 +558,13 @@ export const finishTryoutSession = async (input: FinishTryoutSessionInput) => {
     const shouldUpdateBestScore = currentBestScore === null || currentBestScore === undefined || totalScore > currentBestScore;
 
     if (session.sourceType === 'mandiri') {
+      const activeSourceRef = sourceRef as ReturnType<typeof activeTryoutDocRef>;
+      const activeSourceData = sourceData as ActiveTryoutDoc | null;
       const sourceUpdates: PartialWithFieldValue<ActiveTryoutDoc> = {
         tryoutId: session.tryoutId,
-        quotaUsed: sourceData?.quotaUsed ?? 0,
-        attemptCount: Math.max(toNonNegativeInteger(sourceData?.attemptCount ?? 0), toNonNegativeInteger(session.attemptNumber)),
-        maxAttempts: sourceData?.maxAttempts ?? 3,
+        quotaUsed: activeSourceData?.quotaUsed ?? 0,
+        attemptCount: Math.max(toNonNegativeInteger(activeSourceData?.attemptCount ?? 0), toNonNegativeInteger(session.attemptNumber)),
+        maxAttempts: activeSourceData?.maxAttempts ?? 3,
       };
 
       if (!sourceSnapshot.exists()) {
@@ -576,14 +578,16 @@ export const finishTryoutSession = async (input: FinishTryoutSessionInput) => {
         sourceUpdates.bestSessionId = session.sessionId;
       }
 
-      transaction.set(sourceRef, sourceUpdates, { merge: true });
+      transaction.set(activeSourceRef, sourceUpdates, { merge: true });
     } else {
+      const eventSourceRef = sourceRef as ReturnType<typeof eventAccessDocRef>;
+      const eventSourceData = sourceData as EventAccessDoc | null;
       const sourceUpdates: PartialWithFieldValue<EventAccessDoc> = {
         eventId: session.sourceId,
-        transactionId: sourceData?.transactionId ?? '',
-        isExpired: sourceData?.isExpired ?? false,
-        attemptCount: Math.max(toNonNegativeInteger(sourceData?.attemptCount ?? 0), toNonNegativeInteger(session.attemptNumber)),
-        maxAttempts: sourceData?.maxAttempts ?? 1,
+        transactionId: eventSourceData?.transactionId ?? '',
+        isExpired: eventSourceData?.isExpired ?? false,
+        attemptCount: Math.max(toNonNegativeInteger(eventSourceData?.attemptCount ?? 0), toNonNegativeInteger(session.attemptNumber)),
+        maxAttempts: eventSourceData?.maxAttempts ?? 1,
       };
 
       if (!sourceSnapshot.exists()) {
@@ -596,7 +600,7 @@ export const finishTryoutSession = async (input: FinishTryoutSessionInput) => {
         sourceUpdates.bestScore = totalScore;
       }
 
-      transaction.set(sourceRef, sourceUpdates, { merge: true });
+      transaction.set(eventSourceRef, sourceUpdates, { merge: true });
     }
 
     return {
