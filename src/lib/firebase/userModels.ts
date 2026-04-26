@@ -7,7 +7,7 @@ export type QuotaTransactionType = 'credit' | 'debit';
 export type QuotaTransactionRefType = 'purchase' | 'activation' | 'expiration';
 
 export interface UserProfileDoc {
-  uid: string;
+  uid?: string;
   name: string;
   email: string;
   photoURL: string;

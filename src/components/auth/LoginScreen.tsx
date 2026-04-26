@@ -29,7 +29,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
       const result = await loginWithGoogle();
       if (result) {
         onLogin({
-          uid: result.uid,
+          uid: result.uid || '',
           name: result.name || 'Peserta',
           email: result.email,
         });
