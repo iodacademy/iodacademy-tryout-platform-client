@@ -1,0 +1,279 @@
+# Rencana Implementasi: FASE 2 — Koneksi Firebase & Firestore
+*(Diselaraskan penuh dengan PRD Tryoutin — April 2026)*
+
+---
+
+## 🎯 Tujuan Fase 2
+
+Mengganti semua data dummy (`dummyData/`) dengan data **live dari Cloud Firestore**.
+Sistem **sudah bisa digunakan sungguhan** setelah Fase 2 selesai.
+
+---
+
+## Keputusan Arsitektur yang Sudah Disepakati
+
+| Keputusan | Pilihan |
+|---|---|
+| Auth Client App | Google SSO (NextAuth.js) — **tidak dikelola di admin panel** |
+| Auth Admin Panel | **Opsi B: PIN + Firebase Auth** (email/password di background) |
+| Sesi Admin | Firebase Auth session token (httpOnly cookie via server-side) |
+| Staff Data | Koleksi `staff` terpisah dari `users` |
+| Users Data | Dibuat otomatis via Google SSO saat client login, admin hanya baca/edit |
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> **Soal Koleksi `staff`**: Karena admin login dengan PIN (bukan Google SSO), akun Firebase Auth mereka berbeda dari akun `users`. Apakah Rama ingin:
+> - **A** — Daftarkan email staff ke Firebase Auth secara manual (via Firebase Console / Admin SDK), password = kode aksesnya.
+> - **B** — Saat Super Admin tambah staff baru di admin panel, sistem otomatis membuat akun Firebase Auth untuk mereka.
+>
+> **Rekomendasi: Opsi B** — lebih seamless, langsung terintegrasi.
+
+---
+
+## 🗄️ Skema Firestore (100% Sesuai PRD)
+
+### `staff` *(Koleksi baru — tidak ada di PRD client, khusus Admin Panel)*
+```
+/staff/{uid}                    ← uid = Firebase Auth UID
+  name: string
+  email: string
+  role: "super_admin" | "admin_lms"
+  accessCode: string            ← diverifikasi saat login, lalu auth via Firebase
+  createdAt: timestamp
+  lastLogin: timestamp
+```
+
+### `users` *(Sesuai PRD Section 5.1 — dibuat via Google SSO)*
+```
+/users/{uid}                    ← uid = Firebase Auth UID (Google)
+  name: string                  ← dari Google profile
+  email: string                 ← dari Google profile
+  photoURL: string              ← dari Google profile
+  role: "user"                  ← selalu "user", admin ada di koleksi 'staff'
+  city: string
+  province: string
+  institution: string
+  tryoutQuota: number           ← [MVP] sisa kuota TO (BUKAN quota!)
+  totalQuotaEarned: number      ← akumulasi semua kuota yang pernah dibeli
+  diamondBalance: number        ← [Scale-Up] 0 di fase MVP
+  isActive: boolean             ← false jika di-suspend (BUKAN status: string!)
+  createdAt: timestamp
+
+  /activeTryouts/{tryoutId}
+    tryoutId, activatedAt, quotaUsed, attemptCount(0-3),
+    maxAttempts(3), bestScore, bestSessionId
+
+  /eventAccess/{eventId}
+    eventId, transactionId, activatedAt, expiresAt, isExpired,
+    attemptCount, maxAttempts(1), bestScore
+
+  /tryoutSessions/{sessionId}
+    sessionId, tryoutId, sourceType("mandiri"|"event"), sourceId,
+    attemptNumber, startedAt, finishedAt, status("in_progress"|"finished"|"timeout"),
+    answers: map, subtestScores: map, subtestTimings: map,
+    totalScore, timeUsedSeconds, province
+
+  /quotaTransactions/{txId}     ← [MVP] log kredit/debit kuota
+    type("credit"|"debit"), amount, balanceBefore, balanceAfter,
+    refType("purchase"|"activation"), refId, note, createdAt
+```
+
+### `packages` *(Sesuai PRD Section 5.6)*
+```
+/packages/{packageId}
+  name: string                  ← "Silver" | "Gold" | "Diamond"
+  subtitle: string              ← "Paling Populer", dll
+  quotaAmount: number           ← [MVP] kuota TO (BUKAN quota!)
+  diamondAmount: number         ← [Scale-Up] 0 di MVP
+  price: number
+  originalPrice: number         ← harga coret (BUKAN strikePrice!)
+  badgeLabel: string | null
+  isFeatured: boolean
+  isActive: boolean
+  midtransItemId: string
+  phase: "mvp" | "scaleup"
+  features: array<string>       ← list fitur untuk UI kartu paket
+  createdAt: timestamp
+  updatedAt: timestamp
+```
+
+### `categories` *(Sesuai PRD Section 5.7)*
+```
+/categories/{categoryId}
+  name: string                  ← "CPNS", "BUMN", "UTBK-SNBT", dll
+  description: string
+  iconSlug: string
+  isActive: boolean
+  createdBy: string             ← UID Super Admin
+  createdAt: timestamp
+```
+
+### `subtestTypes` *(Sesuai PRD Section 5.8)*
+```
+/subtestTypes/{subtestTypeId}
+  name: string                  ← "Tes Wawasan Kebangsaan", dll
+  shortCode: string             ← "TWK", "TIU", "TKP"
+  scoringType: "binary" | "weighted"
+  categoryIds: array<string>    ← (BUKAN categoryId tunggal!)
+  description: string
+  isActive: boolean
+  createdBy: string
+  createdAt: timestamp
+```
+
+### `tryouts` *(Sesuai PRD Section 5.9)*
+```
+/tryouts/{tryoutId}
+  name: string
+  description: string
+  categoryId: string
+  categoryName: string          ← denormalized
+  mode: "subtest" | "general"
+  subtests: array<map>          ← EMBEDDED di dokumen, BUKAN sub-collection!
+    [{subtestTypeId, subtestTypeName, questionCount, order, durationMinutes}]
+  totalQuestions: number
+  durationMinutes: number | null ← hanya untuk mode "general"
+  maxAttempts: number           ← default 3
+  kkmEnabled: boolean
+  kkm: map | null               ← {subtestTypeId: minScore}
+  questionWeights: map          ← {subtestTypeId: scorePerCorrect}
+  assignedPackageIds: array<string>
+  diamondPrice: number          ← [Scale-Up] 0 di MVP
+  status: "offline" | "online"
+  isUsedInEvent: boolean
+  createdBy: string
+  createdAt: timestamp
+  updatedAt: timestamp
+
+  /questions/{questionId}       ← sub-collection LANGSUNG dari tryout!
+    subtestTypeId: string       ← "general" untuk mode General
+    question: { text, imageUrls: array<string> }
+    options: array<{text, imageUrl}>  ← 5 opsi, index 0=A s/d 4=E
+    correctIndex: number | null ← untuk binary
+    weightedScores: array<number> | null ← untuk weighted (TKP)
+    orderIndex: number
+    hasImage: boolean
+    createdAt: timestamp
+    createdBy: string
+    importBatchId: string | null
+```
+
+### `events` *(Sesuai PRD Section 5.11)*
+```
+/events/{eventId}
+  name, description, categoryId, tryoutId
+  eventDate: timestamp
+  registrationDeadline: timestamp
+  accessWindowStart: timestamp
+  accessWindowEnd: timestamp
+  price: number
+  originalPrice: number         ← (BUKAN strikePrice!)
+  maxRegistrants: number | null
+  currentRegistrants: number
+  benefits: array<string>
+  badgeLabel: string | null
+  subtestDurationOverride: map | null
+  kkmOverride: map | null
+  status: "draft" | "open" | "ongoing" | "closed"  ← (BUKAN "finished"!)
+  midtransItemId: string
+  createdBy: string
+  createdAt: timestamp
+```
+
+### `transactions` *(Sesuai PRD Section 5.12)*
+```
+/transactions/{transactionId}   ← transactionId = Order ID Midtrans
+  userId, userEmail             ← (ada userEmail, BUKAN userName!)
+  type: "package" | "event_ticket"   ← (BUKAN "event"!)
+  itemId, itemName
+  quotaAmount: number | null    ← [MVP]
+  diamondAmount: number | null  ← [Scale-Up]
+  amount: number
+  status: "pending" | "settlement" | "expire" | "cancel" | "deny"
+  midtransPaymentType: string   ← "qris" | "bank_transfer" | "gopay" | dll
+  webhookLog: array<map>        ← LOG ARRAY, bukan object tunggal!
+  createdAt: timestamp
+  settledAt: timestamp | null
+```
+
+### `leaderboards` *(Sesuai PRD Section 5.13 — hanya untuk Event)*
+```
+/leaderboards/{eventId}_{userId}
+  eventId, tryoutId, userId, userName,
+  institution, province, bestScore,
+  timeUsedSeconds, finishedAt
+```
+
+---
+
+## 🏃 Sprint Breakdown
+
+### Sprint 2.1 — Firebase Setup & Auth *(SELESAI ✅)*
+- [x] Install `firebase`, `firebase-admin`
+- [x] Buat `src/lib/firebase.js` — client SDK init
+- [x] Buat `src/lib/firebaseAdmin.js` — Admin SDK (server-only)
+- [x] Buat `.env.local` dengan Firebase credentials
+- [x] Login sistem menggunakan PIN + Firebase Auth
+- [x] Middleware proteksi route `/admin/*`
+
+### Sprint 2.2 — Staff & Users *(SEBAGIAN — IN PROGRESS 🔄)*
+- [ ] `StaffManager` → CRUD dari `staff` Firestore + create Firebase Auth account otomatis
+- [ ] `UserTable` → baca `users` dari Firestore (masih pakai `DUMMY_USERS`)
+- [ ] `UserDetailCard` → detail user + sub-collection `activeTryouts`, `eventAccess`
+- [ ] Koreksi Kuota Manual → update `tryoutQuota` langsung dari halaman user
+- [ ] Suspend User → update `isActive: false` di Firestore
+
+### Sprint 2.3 — Tryout & Soal *(SELESAI ✅)*
+- [x] `TryoutTable` → baca `tryouts` dari Firestore, real-time
+- [x] Form Tryout → write ke Firestore (termasuk array `subtests`)
+- [x] `SubtestManager` → CRUD item dalam array `subtests` di dokumen tryout
+- [x] `QuestionForm` → CRUD dari sub-collection `tryouts/{id}/questions`
+- [x] `ImageUploader` → upload ke Firebase Storage
+- [x] Toggle Online/Offline → update `status` di Firestore
+- [x] Duplikasi Tryout → deep-copy beserta sub-collection `questions`
+
+### Sprint 2.4 — Event, Kategori & Paket *(SELESAI ✅)*
+- [x] `EventTable` → baca `events` dari Firestore, real-time
+- [x] Form Event → write ke Firestore, filter tryout yang sudah dipakai event lain
+- [x] `CategoryManager` → CRUD `categories` di route `admin/tryout-setting/category`
+- [x] `SubtestTypeManager` → CRUD `subtestTypes` di route `admin/tryout-setting/subtest`
+- [x] `PackageEditPanel` → CRUD penuh `packages` (tambah, edit, hapus, pilih tema warna)
+
+### Sprint 2.5 — Transaksi *(SELESAI ✅)*
+- [x] `TransactionDashboard` → aggregate dari `transactions` Firestore, real-time
+- [x] `TransactionTable` → filter by status (settlement, pending, expire, cancel, deny)
+- [x] `WebhookLogModal` → tampilkan riwayat array `webhookLog` per transaksi
+- [x] Aktivasi Manual → update status + kredit `tryoutQuota` / buat `eventAccess` ke akun siswa
+
+---
+
+## Firestore Composite Indexes (firestore.indexes.json)
+Sesuai PRD Section 5.13:
+```json
+[
+  { "fields": [{"fieldPath":"eventId"},{"fieldPath":"bestScore","order":"DESCENDING"},{"fieldPath":"timeUsedSeconds","order":"ASCENDING"}] },
+  { "fields": [{"fieldPath":"eventId"},{"fieldPath":"province"},{"fieldPath":"bestScore","order":"DESCENDING"}] },
+  { "fields": [{"fieldPath":"status"},{"fieldPath":"categoryId"},{"fieldPath":"createdAt","order":"DESCENDING"}] },
+  { "fields": [{"fieldPath":"type"},{"fieldPath":"status"},{"fieldPath":"createdAt","order":"DESCENDING"}] }
+]
+```
+
+---
+
+## Verification Plan
+
+### Automated (Dev Server)
+- Login dengan kode akses staff → berhasil, ada `session` httpOnly cookie
+- Refresh halaman → tetap login
+- Buka Incognito `/admin/dashboard` → redirect ke `/admin/login`
+
+### Manual Firestore Verification
+1. Tambah staff → akun Firebase Auth terbuat, dokumen `staff` ada di Firestore
+2. Data `users` tampil dari Firestore (dari Google SSO client app)
+3. Koreksi kuota → `tryoutQuota` berubah di Firestore Console
+4. Buat tryout → dokumen `tryouts` + array `subtests` tersimpan
+5. Upload gambar → file ada di Firebase Storage path yang benar
+6. Status transaksi tampil dengan 5 nilai: `pending`, `settlement`, `expire`, `cancel`, `deny`

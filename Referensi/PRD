@@ -1,0 +1,1292 @@
+
+# PRODUCT REQUIREMENTS DOCUMENT
+TRYOUTIN
+by Ioda Academy
+Platform Tryout CAT — Mobile-First Web Application
+
+
+
+
+
+Tanggal
+April 2026
+Platform
+Web (Mobile-First, Next.js)
+Database
+Firebase / Firestore
+Payment
+Midtrans + Sistem Diamond
+Auth
+Google SSO
+
+
+
+Hari
+Rama (Admin)
+Arya (Client)
+Hari 1 — 24 Apr
+Init repo Next.js, konfigurasi Firebase, NextAuth Google SSO, struktur folder, sepakati skema Firestore (users, tryouts, packages, transactions)
+sama
+Layout admin panel + routing /admin/*
+Landing page: hero + 3 kartu paket (Silver/Gold/Diamond)
+Menu Kategori & Jenis Subtes (CRUD sederhana)
+Tombol "Masuk" + alur Google SSO → redirect dashboard
+Halaman Buat Tryout: nama, kategori, mode subtest/general
+Proteksi route: landing ↔ dashboard
+Hari 2 — 25 Apr
+Manajemen Subtes: tambah/hapus subtes, set durasi per subtes
+Integrasi Midtrans Snap: checkout paket → webhook → kredit kuota ke users.tryoutQuota
+Form input soal manual: teks pertanyaan, 5 opsi A–E, jawaban benar / skor TKP
+Halaman konfirmasi order + status pembayaran
+Import soal via Excel (.xlsx) teks murni
+Dashboard: widget kuota tersisa, shortcut Paket Saya
+Tab Pengaturan Tryout: assign paket, durasi, bobot, KKM on/off, toggle Online/Offline
+Menu "Tryout Mandiri": katalog tryout online, tombol Mulai Kerjakan (potong kuota 1)
+Hari 3 dan 4 — 26–27 Apr
+Menu Paket (Super Admin): CRUD Silver/Gold/Diamond, set kuota & harga, connect Midtrans Item ID → Connect midtrans di bantu Arya
+Exam Engine: halaman intro, layout CAT BKN, timer per subtes, navigator soal, flag soal
+Menu Pengguna: tabel user, detail kuota & riwayat tryout
+Submit + hitung skor: binary & weighted, simpan session ke Firestore
+Menu Transaksi: tabel transaksi, filter status, aktivasi manual
+Halaman hasil: skor per subtes, KKM (jika aktif), info attempt, tombol retake
+Bug fix + verifikasi data Firestore dari sisi admin
+Menu Paket Saya: kartu tryout aktif, status attempt 1/2/3
+
+
+Bug fix + end-to-end test alur beli → kerjakan TO
+
+
+
+# Daftar prioritas fitur/menu untuk sprint 4 hari ini:
+P0 — Wajib ada saat launch (blocker)
+#
+Fitur/Menu
+PIC
+Keterangan
+1
+Google SSO (login + auto-signup)
+Rama + Arya
+Foundation, semua fitur lain bergantung ini
+2
+Proteksi route landing ↔ dashboard
+Arya
+Wajib sebelum fitur lain di client dikerjakan
+3
+Menu Buat & Edit Tryout (nama, kategori, mode)
+Rama
+Tanpa ini tidak ada konten yang bisa dikerjakan siswa
+4
+Manajemen Subtes (tambah subtes, set durasi)
+Rama
+Bagian dari pembuatan tryout
+5
+Input soal manual (teks, opsi A–E, jawaban benar)
+Rama
+Minimal harus bisa input soal
+6
+Toggle Online/Offline tryout
+Rama
+Tanpa ini tryout tidak bisa dipublikasikan ke siswa
+7
+Landing page + 3 pilihan paket (Silver/Gold/Diamond)
+Arya
+Entry point utama user baru
+8
+Checkout paket via Midtrans Snap
+Arya
+Inti monetisasi MVP
+9
+Webhook Midtrans → kredit kuota ke akun user
+Arya
+Tanpa ini user tidak mendapat kuota setelah bayar
+10
+Exam Engine: soal, timer per subtes, navigator, submit
+Arya
+Inti produk
+11
+Hitung skor + simpan session ke Firestore
+Arya
+Tanpa ini hasil tidak tersimpan
+12
+Halaman hasil tryout (skor per subtes)
+Arya
+Tanpa ini user tidak tahu nilainya
+13
+Menu Paket Saya (daftar tryout aktif + status attempt)
+Arya
+Akses utama user ke tryout yang sudah dibeli
+
+
+P1 — Penting, dikerjakan jika P0 selesai lebih cepat
+#
+Fitur/Menu
+PIC
+Keterangan
+14
+Menu Paket di admin (CRUD Silver/Gold/Diamond, set kuota & harga)
+Rama
+Tanpa ini kuota harus di-hardcode
+15
+Assign paket ke tryout (tryout ini untuk paket apa saja)
+Rama
+Agar kontrol akses per paket bisa berjalan
+16
+KKM per tryout (toggle on/off + nilai minimum)
+Rama
+Nilai tambah tapi bukan blocker
+17
+Dashboard user (widget kuota tersisa, shortcut tryout)
+Arya
+Bisa diganti halaman Paket Saya sementara
+18
+Halaman konfirmasi order + status pembayaran
+Arya
+UX lebih baik, tapi checkout tetap jalan tanpa ini
+19
+Kategori & Jenis Subtes (CRUD master data)
+Rama
+Bisa di-hardcode dulu jika belum sempat
+
+
+P2 — Nice to have, masuk sprint berikutnya
+#
+Fitur/Menu
+PIC
+Keterangan
+20
+Import soal via Excel
+Rama
+Input manual sudah cukup untuk launch
+21
+Menu Transaksi di admin
+Rama
+Bisa cek langsung di Firestore/Midtrans dashboard dulu
+22
+Menu Pengguna di admin
+Rama
+Bisa cek langsung di Firebase Console dulu
+23
+Retake attempt ke-2 dan ke-3
+Arya
+Attempt pertama cukup untuk validasi alur
+24
+Filter & urutan di Paket Saya
+Arya
+Belum perlu jika tryout masih sedikit
+25
+Social proof di landing page
+Arya
+Kosong dulu tidak masalah
+
+
+1. Ringkasan Produk
+1.1 Latar Belakang
+[Nama Platform] by Ioda Academy adalah platform tryout berbasis web yang menggunakan antarmuka gaya CAT BKN (Computer Assisted Test — Badan Kepegawaian Negara). Tampilan dan mekanisme CAT BKN sudah sangat familiar bagi jutaan orang di Indonesia yang pernah atau akan mengikuti seleksi berbasis komputer.
+Platform ini ditujukan untuk siapa saja yang membutuhkan latihan soal dalam format CAT: pelajar SMA/SMK yang mempersiapkan UTBK, mahasiswa yang melamar kerja di BUMN, tenaga profesional yang mengikuti seleksi CPNS, hingga siapa pun yang membutuhkan latihan tes terstruktur berbasis pilihan ganda dengan penilaian otomatis.
+Karena mayoritas pengguna mengakses internet via smartphone, platform ini dirancang mobile-first: seluruh alur dan tampilan dioptimalkan untuk layar kecil, namun tetap bisa digunakan nyaman di desktop.
+
+1.2 Dua Fase Pengembangan
+Platform dikembangkan dalam dua fase dengan model bisnis berbeda:
+
+FASE MVP
+User membeli Paket Kuota TO (Silver / Gold / Diamond) via Midtrans.
+Setiap paket memberikan kuota tryout yang bisa digunakan untuk tryout mandiri.
+Silver = 1 TO  |  Gold = 10 TO  |  Diamond = 25 TO  (dapat diubah admin kapan saja)
+Kuota bersifat akumulatif — beli paket baru menambah ke sisa kuota yang ada.
+Kuota terpotong 1 saat user pertama kali mulai mengerjakan tryout (attempt pertama).
+Retake attempt ke-2 dan ke-3 tidak memotong kuota.
+Tryout Event (nasional) dibayar terpisah per-tiket — tidak menggunakan kuota.
+
+
+FASE SCALE-UP
+Sistem kuota TO digantikan oleh sistem Diamond (virtual currency).
+User membeli Diamond, lalu menukar Diamond per tryout yang ingin dibuka.
+Silver = 5 Diamond  |  Gold = 10 Diamond  |  Diamond = 20 Diamond
+Setiap tryout memiliki harga Diamond yang dikonfigurasi admin.
+Topup Diamond bisa dilakukan langsung dari dalam dashboard.
+
+
+
+
+
+1.3 Konsep Platform (Analogi LMS)
+Konsep LMS
+MVP
+Scale-Up
+Kelas
+Tryout: unit mandiri berisi subtes & soal
+Sama
+Enrollment
+Kuota TO terpotong 1 saat mulai kerjakan
+Tukar Diamond per tryout
+Kurikulum/Modul
+Subtes (TWK/TIU/TKP/dll) atau General (tanpa subtes)
+Sama
+Ujian Berbayar Khusus
+Tryout Event: bayar per-tiket via Midtrans
+Sama
+Nilai/Progress
+Skor per subtes, KKM opsional, leaderboard event
+Sama
+
+
+1.4 Target Pengguna
+Segmen
+Tujuan Tes
+Konteks Akses
+Pelajar SMA/SMK
+UTBK-SNBT, seleksi kedinasan (STAN, IPDN, dll)
+Smartphone, bisa di mana saja
+Mahasiswa
+Seleksi kerja BUMN, beasiswa, tes masuk S2
+Smartphone & laptop
+Profesional & Umum
+CPNS, PPPK, seleksi internal perusahaan
+Smartphone & laptop
+Admin LMS
+Kelola soal, tryout, kategori, event
+Desktop/laptop, internal
+Super Admin
+Pengelolaan penuh platform + keuangan
+Desktop/laptop, internal
+
+
+1.5 Lingkup MVP
+Yang termasuk MVP
+✓  Landing page publik: tiga pilihan paket kuota, event, tombol Login, tombol Beli
+✓  Google SSO: login user lama, auto-signup user baru saat pertama beli
+✓  Redirect otomatis: user sudah login → dashboard. Belum login → landing page
+✓  Sistem Paket Kuota TO: beli paket → dapat kuota → kuota dipotong 1 saat mulai tryout
+✓  Kuota akumulatif: beli paket baru menambah ke sisa kuota yang ada
+✓  Pembelian event langsung via Midtrans (terpisah dari kuota)
+✓  Tryout dengan subtes atau General (tanpa subtes)
+✓  Timer per subtes (durasi dikonfigurasi admin per subtes)
+✓  Pengerjaan tryout CAT-style (maksimal 3 attempt per tryout mandiri)
+✓  KKM opsional per tryout (on/off dikonfigurasi admin)
+✓  Hasil tryout & skor per subtes
+✓  Leaderboard real-time HANYA untuk Tryout Event
+✓  Dashboard peserta: kuota TO tersisa, paket saya, riwayat tryout
+✓  Admin panel lengkap: tryout, soal bergambar, paket kuota, event, kategori, user, transaksi
+
+
+Tidak termasuk MVP — masuk Scale-Up atau fase berikutnya
+✗  Sistem Diamond (virtual currency) — diganti sepenuhnya saat Scale-Up
+✗  Topup kuota in-app dari dashboard
+✗  Leaderboard untuk tryout mandiri
+✗  Pembahasan soal (teks/video)
+✗  Smart Analysis / rekomendasi belajar otomatis
+✗  Notifikasi (push notification, WhatsApp, email)
+
+
+2. Alur Pengguna (User Flow)
+2.1 Alur Login — Returning User
+Alur Login Langsung
+Step 1  →  User membuka landing page
+Step 2  →  User klik tombol "Masuk" di navbar
+Step 3  →  Popup Google SSO — user pilih akun Google
+Step 4  →  Sistem verifikasi akun sudah ada di Firestore
+Step 5  →  Redirect ke Dashboard
+Step 6  →  Landing page tidak bisa diakses selama sesi aktif
+
+
+Proteksi Halaman (Route Guard)
+Landing page (/)              :  Jika sudah login → redirect /dashboard
+/dashboard & /app/*          :  Jika belum login → redirect /
+/admin/*                     :  Jika bukan admin_lms/super_admin → redirect /dashboard
+/admin/transaksi & settings  :  Jika bukan super_admin → redirect /admin/dashboard
+
+
+2.2 Alur Beli Paket Kuota TO (MVP)
+FASE MVP
+Step 1   →  User membuka landing page, belum login
+Step 2   →  User melihat tiga pilihan paket (Silver / Gold / Diamond), memilih salah satu
+Step 3   →  User klik "Beli Sekarang"
+Step 4   →  Popup Google SSO — akun belum ada: dibuat otomatis
+Step 5   →  Redirect ke halaman konfirmasi order
+Step 6   →  User bayar via Midtrans (QRIS / VA / e-wallet)
+Step 7   →  Webhook Midtrans settlement → kuota TO dikreditkan ke akun (akumulatif)
+Step 8   →  Redirect ke Dashboard — kuota TO sudah aktif
+Step 9   →  User ke menu "Tryout Mandiri" → pilih tryout → klik "Mulai Kerjakan"
+Step 10  →  Kuota terpotong 1 → tryout aktif → bisa dikerjakan maks 3 attempt
+
+
+Catatan Mekanisme Kuota
+Kuota dipotong 1 saat user klik "Mulai Kerjakan" untuk pertama kali pada tryout tersebut.
+Attempt ke-2 dan ke-3 tidak memotong kuota tambahan.
+Jika kuota = 0: tombol "Mulai Kerjakan" diganti "Beli Paket" yang mengarah ke landing page.
+Beli paket baru menambah kuota ke saldo yang ada (akumulatif, bukan reset).
+Perubahan kuota paket oleh admin berlaku untuk pembelian baru, tidak mempengaruhi kuota yang sudah dikreditkan.
+
+
+2.3 Alur Beli Paket Diamond (Scale-Up — Referensi)
+FASE SCALE-UP
+Step 1   →  User membuka landing page atau halaman Topup di dashboard
+Step 2   →  User memilih paket (Silver / Gold / Diamond) → bayar via Midtrans
+Step 3   →  Diamond dikreditkan ke saldo akun
+Step 4   →  User ke menu "Jelajahi Tryout" → klik "Buka dengan X Diamond"
+Step 5   →  Diamond terpotong → tryout terbuka → bisa dikerjakan maks 3 attempt
+
+
+2.4 Alur Beli & Ikut Tryout Event
+Alur Event (berlaku MVP & Scale-Up)
+Step 1   →  User di landing page atau halaman Event di dashboard
+Step 2   →  User pilih event → klik "Daftar Sekarang"
+Step 3   →  Jika belum login: popup Google SSO. Jika sudah login: langsung ke konfirmasi
+Step 4   →  User bayar langsung via Midtrans (tidak pakai kuota maupun Diamond)
+Step 5   →  Webhook settlement → akses event aktif di akun user
+Step 6   →  Event tampil di "Paket Saya" dengan countdown menuju window pengerjaan
+
+
+2.5 Alur Pengerjaan Tryout (CAT-Style)
+Tampilan dan mekanisme mengikuti gaya CAT BKN. Berlaku untuk tryout mandiri maupun event.
+User masuk ke "Paket Saya" → pilih tryout yang sudah aktif.
+Halaman intro: nama tryout, kategori, daftar subtes + durasi per subtes (atau satu durasi jika General), total soal, sisa attempt.
+User klik "Mulai Kerjakan" — kuota terpotong 1 jika ini attempt pertama tryout mandiri.
+Halaman exam: tab subtes di atas (bisa loncat bebas), timer per subtes di header, soal + opsi A–E di tengah, navigator grid soal sticky di bawah (mobile).
+Saat timer subtes habis: auto-submit subtes tersebut, lanjut otomatis ke subtes berikutnya. Subtes yang sudah habis waktunya tidak bisa dikerjakan lagi.
+Tryout General: hanya ada satu timer untuk seluruh sesi, tidak ada tab subtes.
+User bisa jawab, skip, atau flag soal di dalam subtes yang sedang aktif.
+Dialog konfirmasi saat pindah subtes atau klik "Selesai & Kumpulkan": tampilkan soal yang belum dijawab & diflag.
+Semua subtes selesai → sistem hitung total skor otomatis.
+Halaman hasil: skor per subtes, KKM (jika diaktifkan), waktu pengerjaan per subtes. Skor terbaik dari semua attempt yang disimpan.
+Attempt counter bertambah 1. Tombol "Kerjakan Ulang" tersedia jika attempt < 3.
+
+Catatan Timer per Subtes
+Setiap subtes punya durasi sendiri yang dikonfigurasi admin (contoh: Tes Kognitif 50 menit, Tes Manajemen 30 menit).
+Timer per subtes ditampilkan sebagai countdown di header, selalu terlihat saat scroll.
+Warning visual muncul di 5 menit terakhir setiap subtes.
+Tryout General (tanpa subtes): satu timer untuk seluruh sesi.
+
+
+2.6 Alur Admin Membuat Tryout
+Admin membangun Tryout seperti membuat Kelas di LMS
+Step 1  →  Admin login via Google SSO ke panel admin
+Step 2  →  Menu "Tryout" → klik "Buat Tryout Baru"
+Step 3  →  Isi metadata: nama, pilih Kategori, deskripsi
+Step 4  →  Pilih mode: "Dengan Subtes" atau "General (tanpa subtes)"
+Step 5a →  Jika dengan subtes: tambah subtes, pilih jenis subtes, atur jumlah soal & durasi per subtes
+Step 5b →  Jika General: atur jumlah soal & satu durasi untuk seluruh sesi
+Step 6  →  Input soal: manual (form dengan dukungan gambar) atau import Excel (teks murni saja)
+Step 7  →  Tab "Pengaturan": assign paket, bobot soal, KKM on/off, status Online/Offline
+Step 8  →  Set status "Online" → tryout tampil di sisi user
+
+
+3. Fitur Sisi Pengguna (Client)
+3.1 Landing Page (Publik)
+Dapat diakses tanpa login. Jika sudah login → otomatis redirect ke Dashboard.
+Elemen
+Deskripsi
+Prioritas
+Tombol "Masuk"
+Di navbar — trigger Google SSO untuk returning user
+P0
+Hero Section
+Tagline platform, USP gaya CAT BKN, CTA beli/mulai
+P0
+Tiga Pilihan Paket
+Silver / Gold / Diamond: kuota TO, harga, badge promo, tombol "Beli Sekarang"
+P0
+Daftar Event Nasional
+Event mendatang: tanggal, harga, badge, jumlah pendaftar, tombol daftar
+P0
+Kategori Tersedia
+Daftar kategori: CPNS, BUMN, UTBK, dll
+P1
+Social Proof
+Jumlah pengguna aktif, tryout tersedia
+P2
+
+
+3.2 Dashboard Pengguna
+Widget Kuota TO: angka kuota tersisa + tombol "Beli Paket" (ke landing page).
+Statistik: total tryout dikerjakan, rata-rata skor.
+Shortcut ke tryout yang sudah aktif tapi belum dikerjakan.
+Daftar event yang sudah dibeli + countdown menuju window pengerjaan.
+Riwayat aktivitas terbaru: transaksi, tryout, skor.
+
+FASE SCALE-UP
+Widget Kuota TO diganti Widget Saldo Diamond.
+Tombol "Beli Paket" diganti "Topup Diamond" yang buka halaman topup in-app.
+
+
+3.3 Menu "Tryout Mandiri"
+Katalog semua tryout mandiri berstatus Online. Hanya bisa diakses user yang login.
+Filter berdasarkan kategori.
+Kartu tryout: nama, kategori, daftar subtes (atau label "General"), jumlah soal.
+Jika kuota > 0 → tombol "Mulai Kerjakan". Jika kuota = 0 → tombol "Beli Paket".
+Tryout yang pernah dikerjakan menampilkan skor terbaik dan sisa attempt.
+
+
+FASE SCALE-UP
+Kartu tryout menampilkan harga Diamond.
+"Buka dengan X Diamond" jika saldo cukup, "Topup Diamond Dulu" jika tidak.
+
+
+3.4 Menu "Paket Saya"
+Elemen
+Detail
+Kartu Tryout Mandiri
+Nama, kategori, subtes, skor terbaik, status attempt: "1/3" / "2/3" / "3/3 Selesai"
+Kartu Event
+Nama event, tanggal, countdown, status: "Belum dikerjakan" / "Selesai"
+Tombol Aksi
+"Mulai Kerjakan" → "Kerjakan Ulang" → "Lihat Hasil" setelah 3x attempt
+Skor Terbaik
+Skor tertinggi dari semua attempt — yang ditampilkan di kartu
+Filter
+Semua / Tryout Mandiri / Event. Urutkan: terbaru / skor tertinggi
+
+
+3.5 Exam Engine (Gaya CAT BKN)
+Fitur
+Detail
+Halaman Intro
+Nama tryout, daftar subtes + durasi per subtes, total soal, sisa attempt, tombol "Mulai Kerjakan"
+Layout CAT BKN
+Header: tab subtes + timer. Konten: nomor, teks/gambar soal, 5 pilihan A–E. Bottom: navigator grid soal
+Timer per Subtes
+Countdown per subtes di header. Warning 5 menit terakhir. Auto-submit & lanjut subtes berikutnya saat 00:00
+Tryout General
+Satu timer untuk seluruh sesi. Tidak ada tab subtes
+Navigasi Subtes
+Tab subtes di atas — user bisa loncat ke subtes mana saja selama waktu subtes tujuan masih ada
+Navigator Soal
+Grid sticky di bawah (mobile). Abu = belum, Biru = dijawab, Kuning = diflag
+Tipe Penilaian
+Binary (TWK/TIU): skor = bobot x benar. Weighted (TKP): skor per opsi di soal
+Konfirmasi Submit
+Dialog saat pindah subtes atau selesai: tampilkan soal belum dijawab & diflag
+Soal Bergambar
+Gambar di pertanyaan (bisa > 1) dan/atau di opsi (1 per opsi)
+Tab Switch Warning
+Deteksi pindah tab/window → peringatan (MVP: warning saja)
+
+
+3.6 Halaman Hasil Tryout
+Skor total dan skor per subtes.
+Jika KKM aktif: progress bar skor vs KKM, label "Lulus" / "Belum Lulus" per subtes.
+Jika KKM nonaktif: tampilkan skor saja tanpa label.
+Waktu pengerjaan per subtes dan total.
+Info attempt: "Ini attempt ke-2. Skor terbaik kamu: 78."
+Tombol "Kerjakan Ulang" jika attempt < 3.
+
+3.7 Leaderboard (Hanya Tryout Event)
+Leaderboard hanya untuk Tryout Event/Nasional
+Tryout mandiri tidak memiliki leaderboard — karena user bisa attempt 3x,
+perbandingan skor antar user tidak fair untuk ditampilkan publik.
+
+
+Leaderboard event: real-time via Firestore onSnapshot.
+Scope nasional (default) + filter dropdown per provinsi.
+Ranking: skor terbaik, tiebreaker waktu pengerjaan tercepat.
+Kolom: peringkat, nama (disamarkan sebagian), kota/institusi, skor.
+Posisi user yang login di-highlight otomatis.
+
+
+4. Admin Panel
+4.1 Role & Hak Akses
+Modul
+Super Admin
+Admin LMS
+Menu Tryout (tryout & soal)
+✓ Full access
+✓ Full access
+Kategori & Jenis Subtes
+✓ Tambah / edit / hapus
+✓ Lihat & ajukan tambah baru
+Menu Event
+✓ Full access
+✓ Full access
+Menu Paket (Kuota / Diamond)
+✓ Full access
+✗ Tidak ada akses
+Transaksi & Keuangan
+✓ Full access
+✗ Tidak ada akses
+Kelola Pengguna
+✓ Full access (suspend/hapus)
+✓ Lihat saja
+Pengaturan Sistem
+✓ Full access
+✗ Tidak ada akses
+Laporan & Analitik
+✓ Semua data
+✓ Data tryout & soal saja
+
+
+4.2 Menu Tryout
+4.2.1 Daftar Tryout
+Tabel: nama, kategori, mode (Dengan Subtes / General), jumlah soal, status (Online/Offline), tanggal dibuat.
+Filter: kategori, status, mode.
+Aksi: "Buat Tryout Baru", "Edit", "Duplikasi" (deep-copy termasuk soal, hasil duplikat berstatus Draft dan bisa diubah isUsedInEvent sebelum disimpan), "Hapus".
+
+4.2.2 Form Buat / Edit Tryout
+Nama tryout (wajib), kategori, deskripsi singkat.
+Mode tryout: "Dengan Subtes" atau "General (tanpa subtes)".
+Status awal: Offline.
+
+4.2.3 Manajemen Subtes
+Mode "Dengan Subtes": tambah subtes, pilih jenis subtes sesuai kategori, atur jumlah soal + durasi per subtes (menit) + urutan.
+Mode "General": atur jumlah soal dan durasi satu kali untuk seluruh sesi.
+
+4.2.4 Manajemen Soal
+Setiap soal mendukung teks saja, gambar saja, atau keduanya — di pertanyaan maupun di opsi A–E.
+
+Blok Pertanyaan:
+Field teks (opsional — boleh kosong jika soal berupa gambar murni).
+Tombol "Tambah Gambar Soal" — bisa lebih dari satu gambar per pertanyaan.
+Validasi: minimal teks atau satu gambar harus ada.
+
+Blok Opsi Jawaban (A–E):
+Setiap opsi: field teks (opsional) + upload satu gambar (opsional).
+Validasi: setiap opsi wajib punya minimal teks atau gambar.
+
+Blok Jawaban & Skor:
+Binary (TWK/TIU): pilih satu opsi benar via radio button A–E.
+Weighted (TKP): isi skor per opsi A–E (input angka).
+
+Alur Upload Gambar:
+Format: JPG, PNG, WebP. Maks 5MB per file.
+Path Firebase Storage: questions/{tryoutId}/{questionId}/{uuid}_{filename}
+Upload terjadi saat admin memilih file. Soal di-commit ke Firestore setelah semua upload selesai.
+Hapus soal: semua gambar terkait di Storage ikut dihapus via server API route.
+
+Import Excel: hanya untuk soal teks murni. Soal bergambar harus dibuat manual.
+
+4.2.5 Tab Pengaturan Tryout
+Pengaturan
+Detail
+Assign Paket (MVP)
+Tryout ini bisa diakses oleh pemegang paket mana saja. Default: semua paket aktif
+Durasi per Subtes
+Durasi dalam menit per subtes. Untuk General: satu durasi keseluruhan
+Bobot Soal
+Skor per jawaban benar untuk subtes binary
+KKM per Subtes
+Toggle ON/OFF. Jika ON: isi nilai minimum lulus per subtes. Jika OFF: tidak ada label lulus/tidak di hasil
+Status Online/Offline
+Online: tampil di katalog user. Offline: tidak tampil sama sekali
+Harga Diamond (Scale-Up)
+Jumlah Diamond untuk buka tryout ini — placeholder, aktif saat Scale-Up
+
+
+4.3 Menu Event
+4.3.1 Daftar Event
+Tabel: nama, tanggal, harga, jumlah pendaftar, status (Draft / Buka / Berlangsung / Selesai).
+Logika status:
+- Draft: tidak terlihat oleh siswa.
+- Buka: pendaftaran dibuka, siswa bisa beli tiket, tapi belum bisa mengerjakan soal. Status tampil otomatis berubah berdasarkan startDate/endDate.
+- Berlangsung: soal dibuka, siswa bisa mengerjakan (bisa di-override manual oleh Admin).
+- Selesai: pendaftaran & pengerjaan ditutup, jawaban in-progress otomatis disimpan (bisa di-override manual oleh Admin).
+
+4.3.2 Form Buat / Edit Event
+Nama, deskripsi, benefit tampil di landing page.
+Pilih Tryout: dropdown ke tryout yang sudah dibuat.
+Tanggal event, window pengerjaan (mulai & batas akhir), batas pendaftaran, kuota peserta (opsional).
+Harga tiket & harga coret — dikaitkan ke Midtrans Item ID.
+Override durasi per subtes & KKM dari tryout asal (opsional).
+Masa berlaku akses setelah tiket dibeli.
+
+4.4 Menu Paket (Super Admin)
+Mengonfigurasi paket yang dijual di landing page. MVP: Paket Kuota TO. Scale-Up: Paket Diamond.
+
+FASE MVP
+Nama paket: Silver, Gold, Diamond (atau nama lain yang diatur admin).
+Kuota TO: jumlah tryout yang didapat. Bisa diubah kapan saja — berlaku untuk pembelian baru.
+Harga jual (Rupiah) & harga coret, dikaitkan ke Midtrans Item ID.
+Toggle Paket Unggulan, badge/label, status Aktif/Nonaktif.
+
+
+FASE SCALE-UP
+Field "Kuota TO" diganti "Jumlah Diamond".
+Mekanisme kredit dan aktivasi sama seperti MVP.
+
+
+4.5 Menu Kategori & Jenis Subtes
+Kategori Tryout
+Contoh: CPNS, PPPK, BUMN, UTBK-SNBT, Kedinasan (STAN/IPDN/dll).
+Super Admin: tambah/edit/hapus. Admin LMS: lihat & ajukan tambah.
+
+Jenis Subtes
+Setiap kategori punya daftar jenis subtes tersendiri (CPNS → TWK, TIU, TKP; UTBK → TPS, Literasi, dll).
+Tipe penilaian per jenis subtes: binary atau weighted.
+Super Admin: tambah/edit/hapus. Admin LMS: lihat & ajukan tambah.
+
+4.6 Menu Transaksi (Super Admin)
+Daftar transaksi: ID, nama user, jenis (paket / event), nominal, status, tanggal.
+Filter: status, jenis, rentang tanggal. Detail: log webhook Midtrans.
+Aktivasi manual: kreditkan kuota atau aktifkan akses event secara manual.
+
+4.7 Menu Pengguna
+Daftar user: nama, email, kota/institusi, kuota tersisa, tanggal daftar, status.
+Detail: riwayat transaksi, riwayat tryout, skor per attempt.
+Super Admin: suspend, hapus, koreksi kuota manual. Admin LMS: lihat saja.
+
+5. Arsitektur Firebase / Firestore
+Desain collection yang mendukung dua fase. Field yang spesifik untuk satu fase diberi keterangan [MVP] atau [Scale-Up].
+
+5.1 Collection: users
+Dibuat otomatis saat pertama login via Google SSO.
+Field
+Tipe
+Keterangan
+uid
+string
+Firebase Auth UID — sekaligus document ID
+name
+string
+Nama dari Google profile
+email
+string
+Email Google
+photoURL
+string
+URL foto profil dari Google
+role
+string
+"user" | "admin_lms" | "super_admin"
+city
+string
+Kota/kabupaten — diisi saat onboarding
+province
+string
+Provinsi — untuk filter leaderboard event
+institution
+string
+Institusi/sekolah/perusahaan — opsional
+tryoutQuota
+number
+[MVP] Sisa kuota TO. Hanya bisa diubah dari server
+totalQuotaEarned
+number
+[MVP] Akumulasi total kuota yang pernah dibeli
+diamondBalance
+number
+[Scale-Up] Saldo Diamond. 0 di fase MVP
+totalDiamondEarned
+number
+[Scale-Up] Akumulasi Diamond yang pernah dibeli
+createdAt
+timestamp
+Waktu pertama akun dibuat
+isActive
+boolean
+false jika di-suspend admin
+
+
+Sub-collection dari users:
+users/{uid}/activeTryouts — tryout mandiri yang sudah aktif (kuota terpotong).
+users/{uid}/eventAccess — event yang sudah dibeli.
+users/{uid}/tryoutSessions — semua sesi pengerjaan tryout.
+users/{uid}/quotaTransactions — log masuk/keluar kuota TO [MVP].
+users/{uid}/diamondTransactions — log masuk/keluar Diamond [Scale-Up].
+
+5.2 Sub-collection: users/{uid}/activeTryouts
+[MVP] Satu dokumen per tryout mandiri yang sudah diaktifkan. Dibuat saat kuota pertama kali terpotong.
+Field
+Tipe
+Keterangan
+tryoutId
+string
+Reference ke collection tryouts
+activatedAt
+timestamp
+Waktu pertama kali tryout ini dikerjakan (kuota terpotong)
+quotaUsed
+number
+[MVP] Selalu 1 — kuota yang dipotong untuk tryout ini
+diamondSpent
+number
+[Scale-Up] Diamond yang digunakan untuk unlock. 0 di fase MVP
+attemptCount
+number
+Sudah dikerjakan berapa kali (0–3)
+maxAttempts
+number
+Maks attempt — default 3
+bestScore
+number
+Skor tertinggi dari semua attempt
+bestSessionId
+string
+Session ID dari attempt terbaik
+
+
+5.3 Sub-collection: users/{uid}/eventAccess
+Satu dokumen per event yang dibeli. Dibuat saat webhook Midtrans settlement.
+Field
+Tipe
+Keterangan
+eventId
+string
+Reference ke collection events
+transactionId
+string
+Reference ke collection transactions
+activatedAt
+timestamp
+Waktu akses diaktifkan
+expiresAt
+timestamp
+Waktu akses berakhir
+isExpired
+boolean
+true jika sudah melewati expiresAt
+attemptCount
+number
+Sudah dikerjakan berapa kali
+maxAttempts
+number
+Maks attempt untuk event (biasanya 1)
+bestScore
+number
+Skor terbaik
+
+
+5.4 Sub-collection: users/{uid}/tryoutSessions
+Satu dokumen per sesi pengerjaan — tryout mandiri maupun event.
+Field
+Tipe
+Keterangan
+sessionId
+string
+Document ID — auto-generated
+tryoutId
+string
+Reference ke tryouts
+sourceType
+string
+"mandiri" | "event"
+sourceId
+string
+ID dari activeTryout atau eventAccess
+attemptNumber
+number
+1, 2, atau 3
+startedAt
+timestamp
+Waktu mulai
+finishedAt
+timestamp | null
+null jika belum selesai
+status
+string
+"in_progress" | "finished" | "timeout"
+answers
+map
+Jawaban: { "subtestTypeId_qIndex": optionIndex }. General: { "general_qIndex": optionIndex }
+subtestScores
+map
+Skor per subtes: { "subtestTypeId": { raw, max, passed } }. General: { "general": { raw, max } }
+subtestTimings
+map
+Waktu per subtes dalam detik: { "subtestTypeId": secondsUsed }
+totalScore
+number
+Total skor gabungan
+timeUsedSeconds
+number
+Total durasi pengerjaan dalam detik
+province
+string
+Disalin dari user.province untuk query leaderboard event
+
+
+5.5 Sub-collection: users/{uid}/quotaTransactions
+[MVP] Log pergerakan kuota TO: kredit dari beli paket dan debit dari mulai tryout.
+Field
+Tipe
+Keterangan
+txId
+string
+Document ID — auto-generated
+type
+string
+"credit" (beli paket) | "debit" (mulai tryout)
+amount
+number
+Jumlah kuota yang bergerak (selalu positif)
+balanceBefore
+number
+Saldo kuota sebelum transaksi ini
+balanceAfter
+number
+Saldo kuota setelah transaksi ini
+refType
+string
+"purchase" (dari beli paket) | "activation" (dari mulai tryout)
+refId
+string
+ID transaksi Midtrans (credit) atau tryoutId (debit)
+note
+string
+Keterangan: "Beli Paket Gold 10 TO" atau "Mulai: Tryout CPNS SKD #3"
+createdAt
+timestamp
+Waktu transaksi
+
+
+
+5.6 Collection: packages
+Paket yang dijual di landing page. MVP: berisi kuota TO. Scale-Up: berisi Diamond. Dikelola Super Admin.
+Field
+Tipe
+Keterangan
+packageId
+string
+Document ID — auto-generated
+name
+string
+"Silver", "Gold", "Diamond" atau nama lain yang diatur admin
+subtitle
+string
+Subjudul, misal: "Paling Populer", "Terbaik untuk Pemula"
+quotaAmount
+number
+[MVP] Kuota TO yang didapat setelah pembelian
+diamondAmount
+number
+[Scale-Up] Diamond yang didapat. 0 di fase MVP
+price
+number
+Harga jual aktif (Rupiah)
+originalPrice
+number
+Harga coret (Rupiah)
+badgeLabel
+string | null
+"Terfavorit", "Hemat 50%", dll
+isFeatured
+boolean
+Tampil sebagai paket unggulan di landing page
+isActive
+boolean
+false = tidak tampil di landing page
+midtransItemId
+string
+Item ID Midtrans untuk checkout
+phase
+string
+"mvp" | "scaleup" — untuk audit
+createdAt
+timestamp
+Waktu dibuat
+updatedAt
+timestamp
+Waktu terakhir diubah — termasuk perubahan kuota/diamond
+
+
+5.7 Collection: tryoutSettings/master/categories
+[CATATAN IMPLEMENTASI: Disimpan sebagai sub-dokumen `tryoutSettings/master/categories` bukan sebagai koleksi root `categories/`. Ini untuk mengelompokkan semua master data tryout dalam satu parent document.]
+Field
+Tipe
+Keterangan
+categoryId
+string
+Document ID — auto-generated
+name
+string
+"CPNS", "BUMN", "UTBK-SNBT", "Kedinasan", dll
+slug
+string
+Kode singkat untuk URL/filter: "cpns", "bumn", dll
+description
+string
+Deskripsi singkat
+iconSlug
+string
+Slug ikon untuk tampilan UI
+isActive
+boolean
+false = tidak tampil di dropdown admin maupun filter user
+createdBy
+string
+UID Super Admin yang membuat
+createdAt
+timestamp
+Waktu dibuat
+
+
+5.8 Collection: tryoutSettings/master/subtestTypes
+[CATATAN IMPLEMENTASI: Sama seperti categories, disimpan sebagai sub-koleksi dari `tryoutSettings/master/subtestTypes`.]
+Field
+Tipe
+Keterangan
+subtestTypeId
+string
+Document ID — auto-generated
+name
+string
+"Tes Wawasan Kebangsaan", "Tes Potensi Skolastik", dll
+shortCode
+string
+"TWK", "TPS", "TKP", "Literasi IND"
+scoringType
+string
+"binary" (benar/salah) | "weighted" (skor per opsi, seperti TKP)
+categoryIds
+array<string>
+Array ID kategori yang menggunakan jenis subtes ini
+description
+string
+Deskripsi singkat
+isActive
+boolean
+false = tidak tampil di dropdown
+createdBy
+string
+UID yang membuat
+createdAt
+timestamp
+Waktu dibuat
+
+
+5.9 Collection: tryouts
+Setiap dokumen adalah satu Tryout. Mendukung mode "subtest" dan "general".
+Field
+Tipe
+Keterangan
+tryoutId
+string
+Document ID — auto-generated
+name
+string
+Nama tryout
+description
+string
+Deskripsi singkat
+categoryId
+string
+Reference ke categories
+categoryName
+string
+Denormalized — nama kategori saat dibuat
+mode
+string
+"subtest" | "general" — apakah tryout memiliki subtes atau tidak
+subtests
+array<map>
+[MVP subtest mode] [{ subtestTypeId, subtestTypeName, questionCount, order, durationMinutes }]
+totalQuestions
+number
+Total soal di seluruh subtes atau sesi General
+durationMinutes
+number
+[General mode only] Durasi satu sesi. Untuk mode subtest: null (durasi ada di tiap subtes)
+maxAttempts
+number
+Maks attempt — default 3
+kkmEnabled
+boolean
+Apakah KKM diaktifkan untuk tryout ini
+kkm
+map | null
+KKM per subtes jika aktif: { subtestTypeId: minScore }. null jika nonaktif
+questionWeights
+map
+Bobot: { subtestTypeId: scorePerCorrect } atau { general: scorePerCorrect }
+assignedPackageIds
+array<string>
+[MVP] ID paket yang bisa akses tryout ini. Kosong = semua paket aktif
+diamondPrice
+number
+[Scale-Up] Harga Diamond. 0 di fase MVP
+status
+string
+"offline" | "online"
+isUsedInEvent
+boolean
+true jika tryout ini dikunci untuk penggunaan Event Nasional (tidak bisa diakses tryout mandiri)
+isDuplicateDraft
+boolean
+[ADMIN ONLY] Flag internal. true hanya saat tryout hasil duplikasi belum pertama kali disimpan. Memungkinkan admin mengubah isUsedInEvent satu kali. Otomatis diubah jadi false saat pertama kali disimpan.
+createdBy
+string
+UID admin yang membuat
+createdAt
+timestamp
+Waktu dibuat
+updatedAt
+timestamp
+Waktu terakhir diubah
+
+
+Sub-collection:
+tryouts/{tryoutId}/questions — bank soal per tryout.
+
+
+5.10 Sub-collection: tryouts/{tryoutId}/questions
+Setiap soal mendukung teks dan gambar di pertanyaan maupun di opsi. Untuk tryout General, subtestTypeId diisi dengan nilai tetap "general".
+Field
+Tipe
+Keterangan
+questionId
+string
+Document ID — auto-generated
+subtestTypeId
+string
+Reference ke subtestTypes. Untuk General: nilai tetap "general"
+question
+map
+{ text: string|null, imageUrls: array<string> }
+options
+array<map>
+5 opsi: [{ text: string|null, imageUrl: string|null }] — index 0=A hingga 4=E
+correctIndex
+number | null
+Index jawaban benar untuk binary (0–4). null untuk weighted
+weightedScores
+array<number> | null
+Skor per opsi untuk weighted: [1,5,3,2,4]. null untuk binary
+orderIndex
+number
+Urutan soal dalam subtes atau sesi General
+hasImage
+boolean
+true jika soal punya gambar — untuk filter admin
+createdAt
+timestamp
+Waktu dibuat
+createdBy
+string
+UID admin yang membuat
+importBatchId
+string | null
+ID batch import Excel. null jika input manual
+
+
+Contoh struktur question dan options
+question: {
+  text: "Perhatikan kedua grafik berikut.",
+  imageUrls: ["https://…/grafik_a.webp", "https://…/grafik_b.webp"]
+}
+
+
+options: [
+  { text: "Naik 20%",  imageUrl: null },              // A: teks saja
+  { text: "Turun 10%", imageUrl: "https://…/b.webp" },// B: teks + gambar
+  { text: null,        imageUrl: "https://…/c.webp" },// C: gambar saja
+  { text: "Tetap",     imageUrl: null },              // D: teks saja
+  { text: "Naik 5%",   imageUrl: null },              // E: teks saja
+]
+
+
+Aturan Firebase Storage untuk gambar soal
+Path    : questions/{tryoutId}/{questionId}/{uuid}_{filename}
+Upload  : Saat admin pilih file — URL langsung ke state form sebagai preview
+Simpan  : URL ke question.imageUrls atau options[i].imageUrl saat soal di-commit
+Hapus   : Soal dihapus → semua file folder {questionId}/ dihapus via server API route
+Ganti   : File lama dihapus, file baru diupload, URL di Firestore di-update
+Orphan  : File terupload tapi soal gagal → dibersihkan via scheduled cleanup job
+
+
+5.11 Collection: events
+Event Nasional. Dibayar per-tiket langsung, tidak pakai kuota atau Diamond.
+Field
+Tipe
+Keterangan
+eventId
+string
+Document ID — auto-generated
+name
+string
+Nama event
+description
+string
+Deskripsi
+categoryId
+string
+Reference ke categories
+tryoutId
+string
+Reference ke tryouts — soal yang digunakan
+eventDate
+timestamp
+Tanggal pelaksanaan
+registrationDeadline
+timestamp
+Batas pendaftaran
+accessWindowStart
+timestamp
+Mulai bisa dikerjakan
+accessWindowEnd
+timestamp
+Batas akhir bisa dikerjakan
+price
+number
+Harga tiket (Rupiah)
+originalPrice
+number
+Harga coret (Rupiah)
+quota
+number | null
+Kuota peserta. null = tidak terbatas
+currentRegistrants
+number
+Peserta terdaftar saat ini
+benefit
+string
+Deskripsi benefit event (multi-baris, dipisah newline). Ditampilkan di landing page
+badgeLabel
+string | null
+"Paling Populer", "Baru", dll (opsional, diatur admin)
+subtestDurationOverride
+map | null
+Override durasi per subtes. null = ikuti tryout
+kkmOverride
+map | null
+Override KKM. null = ikuti tryout
+status
+string
+"draft" | "buka" | "berlangsung" | "selesai"
+Logika: status "buka" memicu kalkulasi otomatis berdasarkan accessWindowStart & accessWindowEnd. Admin dapat meng-override ke "berlangsung" atau "selesai" kapan saja.
+midtransItemId
+string
+Item ID Midtrans
+createdBy
+string
+UID admin pembuat
+createdAt
+timestamp
+Waktu dibuat
+
+
+5.12 Collection: transactions
+Log semua transaksi Midtrans — pembelian Paket Kuota/Diamond maupun tiket Event.
+Field
+Tipe
+Keterangan
+transactionId
+string
+Document ID = Order ID ke Midtrans
+userId
+string
+UID user
+userEmail
+string
+Email user (denormalized)
+type
+string
+"package" | "event_ticket"
+itemId
+string
+ID package atau event yang dibeli
+itemName
+string
+Nama item (snapshot saat transaksi)
+quotaAmount
+number | null
+[MVP] Kuota TO yang dikreditkan. null untuk event_ticket
+diamondAmount
+number | null
+[Scale-Up] Diamond yang dikreditkan. null untuk MVP & event_ticket
+amount
+number
+Nominal (Rupiah)
+status
+string
+"pending" | "settlement" | "expire" | "cancel" | "deny"
+midtransPaymentType
+string
+"qris" | "bank_transfer" | "gopay" | "shopeepay" | dll
+webhookLog
+array<map>
+Log tiap notifikasi webhook dari Midtrans
+createdAt
+timestamp
+Waktu order dibuat
+settledAt
+timestamp | null
+Waktu konfirmasi. null jika belum
+
+
+5.13 Collection: leaderboards
+Hanya diisi untuk Tryout Event. Tidak ada entri untuk tryout mandiri.
+Field
+Tipe
+Keterangan
+entryId
+string
+Document ID = {eventId}_{userId}
+eventId
+string
+Reference ke events
+tryoutId
+string
+Reference ke tryouts (denormalized)
+userId
+string
+UID user
+userName
+string
+Nama user (denormalized)
+institution
+string
+Institusi user (denormalized)
+province
+string
+Provinsi (denormalized, untuk filter)
+bestScore
+number
+Skor terbaik — diindex untuk ordering
+timeUsedSeconds
+number
+Waktu pengerjaan attempt terbaik (tiebreaker)
+finishedAt
+timestamp
+Waktu selesai pada attempt terbaik
+
+
+Composite Index (firestore.indexes.json)
+Leaderboard event nasional   :  eventId (==)  +  bestScore (desc)  +  timeUsedSeconds (asc)
+Leaderboard per provinsi     :  eventId (==)  +  province (==)  +  bestScore (desc)
+Browse tryout mandiri        :  status (==)  +  categoryId (==)  +  createdAt (desc)
+Transaksi admin              :  type (==)  +  status (==)  +  createdAt (desc)
+Session history user         :  sourceType (==)  +  startedAt (desc)  [di sub-col tryoutSessions]
+
+
+6. Tech Stack & Arsitektur Sistem
+Layer
+Teknologi
+Keterangan
+Frontend
+Next.js 14 (App Router)
+React SSR/SSG. Middleware proteksi route landing ↔ dashboard
+Styling
+Tailwind CSS
+Utility-first. Konsisten dan mudah responsif
+Auth
+NextAuth.js + Google OAuth 2.0
+Session server-side. Middleware proteksi route
+Database
+Cloud Firestore
+NoSQL real-time. onSnapshot untuk leaderboard & kuota
+Storage
+Firebase Storage
+Gambar soal. Path per-soal untuk cleanup mudah
+Backend Logic
+Next.js API Routes
+Webhook Midtrans, mutasi kuota/diamond (server-only), import soal
+Payment
+Midtrans Snap
+Popup checkout mobile-friendly. Webhook otomatis
+Hosting
+Hostinger
+Share hosting
+State Management
+Zustand
+Sesi exam (jawaban, timer per subtes), kuota, user session
+
+6.1 Keamanan Sistem Kuota & Diamond
+Semua mutasi kuota (MVP) dan Diamond (Scale-Up) HANYA dari server via Firebase Admin SDK.
+Firestore Security Rules: tryoutQuota & diamondBalance tidak bisa ditulis dari client.
+Webhook Midtrans: wajib verifikasi signature hash. Idempotent — cek status sebelum kredit.
+Setiap mutasi dicatat di quotaTransactions (MVP) atau diamondTransactions (Scale-Up) sebagai audit trail.
+
+6.2 Mobile-First Guidelines
+Breakpoint utama: 390px (iPhone SE/14), 414px (Android mid-range). Desktop dari 1024px.
+Touch target minimal 44x44px. Bottom navigation bar di mobile; sidebar di desktop.
+Timer per subtes, tab subtes, navigator soal, dan CTA selalu sticky saat scroll.
+Input minimum 16px font size (mencegah auto-zoom iOS Safari).
+Jawaban di-buffer di Zustand — auto-sync ke Firestore tiap 30 detik sebagai checkpoint.
+
