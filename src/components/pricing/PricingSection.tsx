@@ -10,6 +10,7 @@ import PageHeader from '@/components/ui/PageHeader';
 import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
+import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 
 type PackageData = {
   id: string;
@@ -317,9 +318,17 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
       });
 
       const data = await res.json();
-      Swal.close();
 
       if (!res.ok) throw new Error(data.error || 'Gagal memuat pembayaran');
+
+      // Dynamically load the correct Snap.js based on the mode from server
+      const midtransMode = data.mode || 'sandbox';
+      const clientKey = midtransMode === 'production'
+        ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
+        : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
+      
+      await loadMidtransSnap(midtransMode, clientKey);
+      Swal.close();
 
       // @ts-ignore
       if (window.snap) {

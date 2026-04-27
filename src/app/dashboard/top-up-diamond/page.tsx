@@ -8,6 +8,7 @@ import { getFirestoreClient, getAuthClient } from '@/lib/firebase/firebaseClient
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
+import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 
 export default function BeliKuotaPage() {
   const [packages, setPackages] = useState<any[]>([]);
@@ -76,9 +77,17 @@ export default function BeliKuotaPage() {
       });
 
       const data = await res.json();
-      Swal.close();
 
       if (!res.ok) throw new Error(data.error || 'Gagal memuat pembayaran');
+
+      // Dynamically load the correct Snap.js based on the mode from server
+      const midtransMode = data.mode || 'sandbox';
+      const clientKey = midtransMode === 'production'
+        ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
+        : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
+      
+      await loadMidtransSnap(midtransMode, clientKey);
+      Swal.close();
 
       // @ts-ignore
       if (window.snap) {

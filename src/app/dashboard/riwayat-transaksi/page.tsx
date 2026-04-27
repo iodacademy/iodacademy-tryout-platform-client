@@ -7,6 +7,7 @@ import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
 import { Loader2, Receipt, Clock, CheckCircle2, XCircle, CreditCard } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 
 export default function RiwayatTransaksiPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -48,24 +49,35 @@ export default function RiwayatTransaksiPage() {
     fetchTransactions();
   }, []);
 
-  const handleResumePayment = (snapToken: string) => {
-    // @ts-ignore
-    if (window.snap) {
+  const handleResumePayment = async (snapToken: string, midtransMode?: string) => {
+    try {
+      const mode = midtransMode || 'sandbox';
+      const clientKey = mode === 'production'
+        ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
+        : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
+      
+      await loadMidtransSnap(mode as 'sandbox' | 'production', clientKey);
+
       // @ts-ignore
-      window.snap.pay(snapToken, {
-        onSuccess: function() {
-          Swal.fire('Berhasil!', 'Pembayaran sukses. Diamond kamu akan segera bertambah.', 'success')
-            .then(() => window.location.reload());
-        },
-        onPending: function() {
-          Swal.fire('Menunggu', 'Silakan selesaikan pembayaran.', 'info');
-        },
-        onError: function() {
-          Swal.fire('Gagal', 'Pembayaran gagal diproses.', 'error');
-        }
-      });
-    } else {
-      Swal.fire('Error', 'Sistem pembayaran belum siap, coba refresh halaman.', 'error');
+      if (window.snap) {
+        // @ts-ignore
+        window.snap.pay(snapToken, {
+          onSuccess: function() {
+            Swal.fire('Berhasil!', 'Pembayaran sukses. Diamond kamu akan segera bertambah.', 'success')
+              .then(() => window.location.reload());
+          },
+          onPending: function() {
+            Swal.fire('Menunggu', 'Silakan selesaikan pembayaran.', 'info');
+          },
+          onError: function() {
+            Swal.fire('Gagal', 'Pembayaran gagal diproses.', 'error');
+          }
+        });
+      } else {
+        Swal.fire('Error', 'Sistem pembayaran belum siap, coba refresh halaman.', 'error');
+      }
+    } catch (err: any) {
+      Swal.fire('Error', err.message || 'Gagal memuat sistem pembayaran', 'error');
     }
   };
 
@@ -146,7 +158,7 @@ export default function RiwayatTransaksiPage() {
                 {tx.status === 'pending' && tx.snapToken && (
                   <div className="shrink-0 mt-4 md:mt-0">
                     <button
-                      onClick={() => handleResumePayment(tx.snapToken)}
+                      onClick={() => handleResumePayment(tx.snapToken, tx.midtransMode)}
                       className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold hover:from-amber-600 hover:to-amber-700 shadow-lg shadow-amber-500/20 active:scale-95 transition"
                     >
                       Bayar Sekarang

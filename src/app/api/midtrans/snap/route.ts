@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    return NextResponse.json({ token: transaction.token, orderId });
+    return NextResponse.json({ token: transaction.token, orderId, mode });
 
   } catch (error: any) {
     console.error('Snap error:', error);
