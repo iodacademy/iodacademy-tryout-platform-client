@@ -2,13 +2,27 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { AUTH_SESSION_COOKIE_NAME, AUTH_SESSION_COOKIE_VALUE } from '@/lib/auth/sessionConstants';
 
+const LOGIN_PATH = '/login';
 const DASHBOARD_PATH = '/dashboard';
 const DASHBOARD_AKADEMI_PATH = '/dashboard/akademi';
 const LEGACY_DASHBOARD_APP_PATH = '/dashboard/app';
 const LEGACY_APP_PATH = '/app';
-const LOGIN_PATH = '/login';
 
-const hasAuthSession = (request: NextRequest) => request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value === AUTH_SESSION_COOKIE_VALUE;
+// Halaman yang BOLEH diakses TANPA login
+const PUBLIC_PATHS = [
+  '/',           // Landing page / Beranda
+  '/login',      // Halaman login
+];
+
+// Prefix yang BOLEH diakses TANPA login
+const PUBLIC_PREFIXES = [
+  '/api/',       // API routes (webhook, snap, dll)
+  '/promo/',     // Halaman promo publik
+  '/_next/',     // Next.js internal assets
+];
+
+const hasAuthSession = (request: NextRequest) =>
+  request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value === AUTH_SESSION_COOKIE_VALUE;
 
 const toPathWithSearch = (pathname: string, search: string) => `${pathname}${search}`;
 
@@ -40,10 +54,21 @@ const buildLoginRedirect = (request: NextRequest, nextPath: string) => {
   return NextResponse.redirect(loginUrl);
 };
 
+const isPublicPath = (pathname: string) => {
+  // Cek exact match
+  if (PUBLIC_PATHS.includes(pathname)) return true;
+  
+  // Cek prefix match
+  if (PUBLIC_PREFIXES.some(prefix => pathname.startsWith(prefix))) return true;
+
+  return false;
+};
+
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isLoggedIn = hasAuthSession(request);
 
+  // 1. Handle legacy path redirects
   const isLegacyDashboardAppPath = pathname === LEGACY_DASHBOARD_APP_PATH || pathname.startsWith(`${LEGACY_DASHBOARD_APP_PATH}/`);
   const isLegacyAppPath = pathname === LEGACY_APP_PATH || pathname.startsWith(`${LEGACY_APP_PATH}/`);
 
@@ -61,12 +86,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(mappedUrl);
   }
 
-  const isProtectedPath = pathname.startsWith(DASHBOARD_PATH) || pathname.startsWith('/tryout-saya');
-
-  if (isProtectedPath && !isLoggedIn) {
-    return buildLoginRedirect(request, toPathWithSearch(pathname, search));
-  }
-
+  // 2. Jika sudah login dan akses /login → redirect ke dashboard
   if (pathname === LOGIN_PATH && isLoggedIn) {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = DASHBOARD_PATH;
@@ -74,9 +94,22 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(dashboardUrl);
   }
 
+  // 3. Jika halaman publik → lewatkan
+  if (isPublicPath(pathname)) {
+    return NextResponse.next();
+  }
+
+  // 4. Semua halaman lain WAJIB LOGIN
+  if (!isLoggedIn) {
+    return buildLoginRedirect(request, toPathWithSearch(pathname, search));
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/app/:path*', '/login', '/tryout-saya/:path*'],
-};
+  // Tangkap SEMUA route kecuali static files (_next/static, favicon, images, dll)
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|images/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
+};
