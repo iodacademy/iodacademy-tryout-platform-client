@@ -39,23 +39,9 @@ function RootPageContent() {
     };
 
     const fetchMainLandingPage = async () => {
-      try {
-        const db = getFirestoreClient();
-        if (!db) return;
-        const q = query(collection(db, 'landing_pages'), where('isMain', '==', true), limit(1));
-        const snap = await getDocs(q);
-        if (!snap.empty) {
-          const data = snap.docs[0].data();
-          const isPublished = data.status === 'published' || (!data.status && data.isActive !== false);
-          if (isPublished) {
-            setDynamicLP(data);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load main landing page", err);
-      } finally {
-        setLoadingLP(false);
-      }
+      // DISABLED: Memaksa untuk selalu menampilkan Landing Page hardcoded (HeroSection, dsb.)
+      // Jangan melakukan fetch ke Firestore untuk landing_pages isMain == true
+      setLoadingLP(false);
     };
 
     checkAuth();
