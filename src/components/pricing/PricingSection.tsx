@@ -20,6 +20,7 @@ type PackageData = {
   quotaAmount: number;
   isFeatured?: boolean;
   features?: string[];
+  color?: string;
 };
 
 export default function PricingSection({ isDashboard = false }: { isDashboard?: boolean }) {
