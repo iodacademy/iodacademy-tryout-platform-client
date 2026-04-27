@@ -3,9 +3,26 @@ import { getAdminDb } from '@/lib/firebase/firebaseAdmin';
 import * as admin from 'firebase-admin';
 import crypto from 'crypto';
 
+// GET handler untuk verifikasi endpoint bisa diakses
+export async function GET() {
+  return NextResponse.json({ 
+    status: 'Webhook endpoint is reachable',
+    timestamp: new Date().toISOString()
+  });
+}
+
 export async function POST(req: Request) {
+  console.log('[WEBHOOK] ====== INCOMING WEBHOOK ======');
   try {
     const notification = await req.json();
+    console.log('[WEBHOOK] Notification received:', JSON.stringify({
+      order_id: notification.order_id,
+      transaction_status: notification.transaction_status,
+      status_code: notification.status_code,
+      custom_field1: notification.custom_field1,
+      custom_field2: notification.custom_field2,
+      custom_field3: notification.custom_field3,
+    }));
 
     const {
       order_id,
@@ -19,10 +36,14 @@ export async function POST(req: Request) {
     } = notification;
 
     // 1. Ambil mode dari Firestore untuk verifikasi signature
+    console.log('[WEBHOOK] Initializing Firebase Admin...');
     const adminDb = getAdminDb();
+    console.log('[WEBHOOK] Firebase Admin OK. Fetching midtrans settings...');
+    
     const settingsSnap = await adminDb.collection('settings').doc('midtrans').get();
     const mode = settingsSnap.exists ? (settingsSnap.data()?.mode || 'sandbox') : 'sandbox';
     const isProduction = mode === 'production';
+    console.log('[WEBHOOK] Midtrans mode:', mode);
 
     const serverKey = isProduction
       ? (process.env.MIDTRANS_PRODUCTION_SERVER_KEY || '')
@@ -33,8 +54,10 @@ export async function POST(req: Request) {
     const generatedSignature = crypto.createHash('sha512').update(hashStr).digest('hex');
 
     if (generatedSignature !== signature_key) {
+      console.error('[WEBHOOK] SIGNATURE MISMATCH! Mode:', mode, 'ServerKey present:', !!serverKey);
       return NextResponse.json({ error: 'Invalid Signature' }, { status: 403 });
     }
+    console.log('[WEBHOOK] Signature verified OK');
 
     // 2. Fetch the existing transaction
     const txRef = adminDb.collection('transactions').doc(order_id);
@@ -42,13 +65,16 @@ export async function POST(req: Request) {
     await adminDb.runTransaction(async (transaction) => {
       const txSnap = await transaction.get(txRef);
       if (!txSnap.exists) {
+        console.error('[WEBHOOK] Transaction not found:', order_id);
         throw new Error('Transaction not found');
       }
 
       const txData = txSnap.data();
+      console.log('[WEBHOOK] Transaction found. Current status:', txData?.status, 'uid:', txData?.uid);
       
       // Idempotensi: Jika sudah settlement/success, jangan lakukan apa-apa
       if (txData?.status === 'settlement' || txData?.status === 'success') {
+        console.log('[WEBHOOK] Already settled, skipping...');
         return;
       }
 
@@ -61,6 +87,8 @@ export async function POST(req: Request) {
 
       // Gunakan txData.uid sebagai fallback jika Midtrans tidak mengirim custom_field1
       const transactionUid = uid || txData?.uid;
+      console.log('[WEBHOOK] transactionUid:', transactionUid, '(custom_field1:', uid, ', txData.uid:', txData?.uid, ')');
+      console.log('[WEBHOOK] isSuccess:', isSuccess, 'isFailed:', isFailed, 'newStatus:', newStatus);
 
       // --- ALL READS MUST HAPPEN BEFORE ANY WRITES ---
       let userSnap;
@@ -68,6 +96,7 @@ export async function POST(req: Request) {
       if (isSuccess && transactionUid) {
         userRef = adminDb.collection('users').doc(transactionUid);
         userSnap = await transaction.get(userRef);
+        console.log('[WEBHOOK] User found:', userSnap.exists, 'currentQuota:', userSnap.data()?.tryoutQuota);
       }
 
       // --- WRITES START HERE ---
@@ -76,12 +105,14 @@ export async function POST(req: Request) {
         status: newStatus,
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       });
+      console.log('[WEBHOOK] Transaction status updated to:', newStatus);
 
       // 3. Jika Sukses, tambahkan kuota dan update expiry (Akumulasi yang Terlama)
       if (isSuccess && transactionUid && userRef && userSnap && userSnap.exists) {
         const userData = userSnap.data();
         const currentQuota = userData?.tryoutQuota || 0;
         const quotaToAdd = txData?.quotaAmount || 1;
+        console.log('[WEBHOOK] Adding quota:', quotaToAdd, 'to current:', currentQuota);
         
         // Parsing activePeriod (e.g. "6 Bulan", "1 Tahun", "30 Hari")
         let monthsToAdd = 0;
@@ -111,6 +142,7 @@ export async function POST(req: Request) {
           totalQuotaEarned: (userData?.totalQuotaEarned || 0) + quotaToAdd,
           quotaExpiryDate: admin.firestore.Timestamp.fromDate(newExpiry)
         });
+        console.log('[WEBHOOK] ✅ User quota updated! New quota:', currentQuota + quotaToAdd);
 
         // Simpan Histori Transaksi Kuota
         const quotaLogRef = adminDb.collection('users').doc(transactionUid).collection('quotaTransactions').doc();
@@ -124,12 +156,21 @@ export async function POST(req: Request) {
           note: `Pembelian ${txData?.packageName || 'Paket Tryout'}`,
           createdAt: admin.firestore.FieldValue.serverTimestamp()
         });
+        console.log('[WEBHOOK] ✅ Quota transaction log created');
+      } else {
+        console.warn('[WEBHOOK] ⚠️ Quota NOT updated. Reasons:', {
+          isSuccess,
+          hasUid: !!transactionUid,
+          hasUserRef: !!userRef,
+          userExists: userSnap?.exists,
+        });
       }
     });
 
+    console.log('[WEBHOOK] ====== WEBHOOK COMPLETE ======');
     return NextResponse.json({ status: 'ok' });
   } catch (error: any) {
-    console.error('Webhook error:', error);
+    console.error('[WEBHOOK] ❌ FATAL ERROR:', error.message, error.stack);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
