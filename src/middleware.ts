@@ -61,7 +61,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(mappedUrl);
   }
 
-  if (pathname.startsWith(DASHBOARD_PATH) && !isLoggedIn) {
+  const isProtectedPath = pathname.startsWith(DASHBOARD_PATH) || pathname.startsWith('/tryout-saya');
+
+  if (isProtectedPath && !isLoggedIn) {
     return buildLoginRedirect(request, toPathWithSearch(pathname, search));
   }
 
@@ -76,5 +78,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/app/:path*', '/login'],
+  matcher: ['/dashboard/:path*', '/app/:path*', '/login', '/tryout-saya/:path*'],
 };

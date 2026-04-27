@@ -273,7 +273,7 @@ export default function AppShell({ children, user = DUMMY_USER }: AppShellProps)
                 clearClientAuthSession();
                 writeCachedSidebarUser(null);
                 stopLoading();
-                router.push('/');
+                window.location.href = '/';
               }
             }
           }}
