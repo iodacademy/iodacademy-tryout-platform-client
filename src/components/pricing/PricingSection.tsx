@@ -393,7 +393,7 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
           </div>
 
           <ul className="space-y-2">
-            {features.map((f: string, i: number) => (
+            {features?.map((f: string, i: number) => (
               <li key={i} className="flex items-start gap-2 text-sm text-slate-700">
                 <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${map.checkBg}`}>
                   <Check className={`w-2.5 h-2.5 ${map.checkIcon}`} strokeWidth={3} />
