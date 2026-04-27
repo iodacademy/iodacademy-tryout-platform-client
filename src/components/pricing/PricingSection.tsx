@@ -25,6 +25,35 @@ type PackageData = {
 export default function PricingSection({ isDashboard = false }: { isDashboard?: boolean }) {
   const [packages, setPackages] = useState<PackageData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [timeLeft, setTimeLeft] = useState({ hours: 10, minutes: 30, seconds: 16 });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        let { hours, minutes, seconds } = prev;
+        if (seconds > 0) {
+          seconds--;
+        } else {
+          seconds = 59;
+          if (minutes > 0) {
+            minutes--;
+          } else {
+            minutes = 59;
+            if (hours > 0) {
+              hours--;
+            } else {
+              // Reset if hit 0
+              hours = 10;
+              minutes = 30;
+              seconds = 16;
+            }
+          }
+        }
+        return { hours, minutes, seconds };
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const fetchPackages = async () => {
@@ -63,9 +92,17 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
     );
   }
   return (
-    <div className="p-10 max-w-6xl mx-auto">
-      <PageHeader eyebrow="Paket Belajar" title="Tryout Mandiri"
-        subtitle="Akses tryout berkualitas kapan saja untuk persiapan sertifikasi pengurus koperasi desa." />
+    <div className={`p-10 max-w-6xl mx-auto ${!isDashboard ? 'bg-white' : ''}`}>
+      {isDashboard ? (
+        <PageHeader eyebrow="Top-Up" title="Top-Up Diamond 💎"
+          subtitle="Dapatkan diamond untuk mengakses Tryout Premium kapan saja demi persiapan terbaikmu." />
+      ) : (
+        <div className="text-center mb-10">
+          <h2 className="text-3xl md:text-4xl font-black text-slate-900 mb-4">
+            TOP-UP DIAMOND
+          </h2>
+        </div>
+      )}
 
       <div className="mt-8 relative rounded-3xl bg-gradient-to-br from-blue-700 via-blue-600 to-blue-800 p-8 overflow-hidden">
         <div className="absolute top-0 right-0 w-96 h-96 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/4" />
@@ -73,19 +110,20 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
         <div className="relative grid md:grid-cols-2 gap-6 items-center">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-semibold mb-4">
-              <Zap className="w-3.5 h-3.5" /> Flash Sale — berakhir 48 jam lagi
+              <Zap className="w-3.5 h-3.5" /> Promo Terbatas
             </div>
-            <h2 className="text-3xl font-extrabold text-white leading-tight mb-3">
-              Diskon 50% untuk semua<br />paket Diamond
+            <h2 className="text-3xl md:text-4xl font-extrabold text-white leading-tight mb-6">
+              Latihan Tryout Mulai Dari 5 Ribuan!
             </h2>
-            <p className="text-blue-100 text-sm mb-5 leading-relaxed">
-              Bonus akses ke leaderboard nasional dan analisis pintar untuk mengukur progress belajarmu.
-            </p>
-            <div className="flex gap-3">
-              {[{ v: '23', l: 'Jam' }, { v: '47', l: 'Menit' }, { v: '12', l: 'Detik' }].map((t, i) => (
-                <div key={i} className="bg-white/10 backdrop-blur rounded-lg px-4 py-2 border border-white/20">
+            <div className="flex gap-3 mt-4">
+              {[
+                { v: timeLeft.hours.toString().padStart(2, '0'), l: 'Jam' }, 
+                { v: timeLeft.minutes.toString().padStart(2, '0'), l: 'Menit' }, 
+                { v: timeLeft.seconds.toString().padStart(2, '0'), l: 'Detik' }
+              ].map((t, i) => (
+                <div key={i} className="bg-white/10 backdrop-blur rounded-lg px-4 py-2 border border-white/20 text-center min-w-[70px]">
                   <div className="text-2xl font-extrabold text-white">{t.v}</div>
-                  <div className="text-xs text-blue-100">{t.l}</div>
+                  <div className="text-[10px] text-blue-100 uppercase tracking-wider font-bold">{t.l}</div>
                 </div>
               ))}
             </div>
@@ -121,11 +159,12 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
               favorite={p.isFeatured}
               features={p.features}
               isDashboard={isDashboard}
+              color={p.color || 'blue'}
             />
           ))}
         </div>
         <p className="text-xs text-slate-400 text-center mt-8">
-          Pembayaran aman melalui QRIS, bank transfer, e-wallet. Akses permanen, tidak ada biaya berlangganan.
+          Pembayaran aman melalui QRIS, bank transfer, e-wallet.
         </p>
       </div>
     </div>
@@ -135,20 +174,124 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
 import { getAuthClient } from '@/lib/firebase/firebaseClient';
 import { getSessionUser } from '@/lib/auth/sessionClient';
 
-function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, discount, favorite, features, isDashboard }: any) {
+function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, discount, favorite, features, isDashboard, color }: any) {
+  const cColor = color || 'blue';
+  
+  // Safe color map to avoid Tailwind purging
+  const colorMap: Record<string, any> = {
+    blue: {
+      border: favorite ? 'border-blue-600 shadow-xl shadow-blue-700/10' : 'border-slate-200 hover:border-blue-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-blue-500 to-blue-700' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-blue-700',
+      badgeBg: 'bg-blue-50 text-blue-700',
+      checkBg: 'bg-blue-100',
+      checkIcon: 'text-blue-700',
+      btnBg: favorite ? 'bg-blue-700 text-white hover:bg-blue-800 shadow-blue-700/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    emerald: {
+      border: favorite ? 'border-emerald-500 shadow-xl shadow-emerald-500/10' : 'border-slate-200 hover:border-emerald-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-emerald-400 to-emerald-600' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-emerald-600',
+      badgeBg: 'bg-emerald-50 text-emerald-700',
+      checkBg: 'bg-emerald-100',
+      checkIcon: 'text-emerald-600',
+      btnBg: favorite ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-600/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    amber: {
+      border: favorite ? 'border-amber-500 shadow-xl shadow-amber-500/10' : 'border-slate-200 hover:border-amber-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-amber-400 to-amber-500' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-amber-600',
+      badgeBg: 'bg-amber-50 text-amber-700',
+      checkBg: 'bg-amber-100',
+      checkIcon: 'text-amber-600',
+      btnBg: favorite ? 'bg-amber-500 text-white hover:bg-amber-600 shadow-amber-500/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    slate: {
+      border: favorite ? 'border-slate-600 shadow-xl shadow-slate-600/10' : 'border-slate-200 hover:border-slate-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-slate-500 to-slate-700' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-slate-700',
+      badgeBg: 'bg-slate-100 text-slate-700',
+      checkBg: 'bg-slate-200',
+      checkIcon: 'text-slate-700',
+      btnBg: favorite ? 'bg-slate-800 text-white hover:bg-slate-900 shadow-slate-800/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    purple: {
+      border: favorite ? 'border-purple-600 shadow-xl shadow-purple-600/10' : 'border-slate-200 hover:border-purple-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-purple-500 to-purple-700' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-purple-700',
+      badgeBg: 'bg-purple-50 text-purple-700',
+      checkBg: 'bg-purple-100',
+      checkIcon: 'text-purple-700',
+      btnBg: favorite ? 'bg-purple-600 text-white hover:bg-purple-700 shadow-purple-600/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    rose: {
+      border: favorite ? 'border-rose-500 shadow-xl shadow-rose-500/10' : 'border-slate-200 hover:border-rose-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-rose-400 to-rose-600' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-rose-600',
+      badgeBg: 'bg-rose-50 text-rose-700',
+      checkBg: 'bg-rose-100',
+      checkIcon: 'text-rose-600',
+      btnBg: favorite ? 'bg-rose-600 text-white hover:bg-rose-700 shadow-rose-600/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    indigo: {
+      border: favorite ? 'border-indigo-600 shadow-xl shadow-indigo-600/10' : 'border-slate-200 hover:border-indigo-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-indigo-500 to-indigo-700' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-indigo-700',
+      badgeBg: 'bg-indigo-50 text-indigo-700',
+      checkBg: 'bg-indigo-100',
+      checkIcon: 'text-indigo-700',
+      btnBg: favorite ? 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-600/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    sky: {
+      border: favorite ? 'border-sky-500 shadow-xl shadow-sky-500/10' : 'border-slate-200 hover:border-sky-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-sky-400 to-sky-600' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-sky-600',
+      badgeBg: 'bg-sky-50 text-sky-700',
+      checkBg: 'bg-sky-100',
+      checkIcon: 'text-sky-600',
+      btnBg: favorite ? 'bg-sky-500 text-white hover:bg-sky-600 shadow-sky-500/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    },
+    fuchsia: {
+      border: favorite ? 'border-fuchsia-500 shadow-xl shadow-fuchsia-500/10' : 'border-slate-200 hover:border-fuchsia-300',
+      iconBg: favorite ? 'bg-gradient-to-br from-fuchsia-400 to-fuchsia-600' : 'bg-gradient-to-br from-slate-100 to-slate-200',
+      text: 'text-fuchsia-600',
+      badgeBg: 'bg-fuchsia-50 text-fuchsia-700',
+      checkBg: 'bg-fuchsia-100',
+      checkIcon: 'text-fuchsia-600',
+      btnBg: favorite ? 'bg-fuchsia-500 text-white hover:bg-fuchsia-600 shadow-fuchsia-500/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
+    }
+  };
+
+  const map = colorMap[cColor] || colorMap.blue;
+
   const handleBuy = async () => {
-    if (!isDashboard) return;
-    
     const auth = getAuthClient();
     const firebaseUser = auth?.currentUser;
     const sessionUser = getSessionUser();
 
-    const uid = firebaseUser?.uid || sessionUser?.uid;
-    const email = firebaseUser?.email || sessionUser?.email;
+    let uid = firebaseUser?.uid || sessionUser?.uid;
+    let email = firebaseUser?.email || sessionUser?.email;
+    let userName = firebaseUser?.displayName || (sessionUser as any)?.nama || (sessionUser as any)?.name || email?.split('@')[0] || 'Siswa';
 
     if (!uid) {
-      Swal.fire('Akses Ditolak', 'Silakan login terlebih dahulu untuk membeli paket.', 'error');
-      return;
+      try {
+        const { loginWithGoogle } = await import('@/lib/firebase/authService');
+        const { setClientAuthSession } = await import('@/lib/auth/sessionClient');
+
+        // Tidak perlu Swal popup — langsung trigger Google SSO
+        const profile = await loginWithGoogle();
+        if (profile) {
+          setClientAuthSession(profile.uid ?? '', profile.email ?? '');
+          uid = profile.uid;
+          email = profile.email;
+          userName = profile.name;
+        } else {
+          throw new Error('Gagal login.');
+        }
+      } catch (err: any) {
+        Swal.fire('Login Dibatalkan', 'Silakan login terlebih dahulu untuk melakukan Top-Up.', 'warning');
+        return;
+      }
     }
 
     try {
@@ -168,7 +311,7 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
           packageId: id,
           uid: uid,
           userEmail: email,
-          userName: firebaseUser?.displayName || email?.split('@')[0] || 'Siswa'
+          userName: userName
         })
       });
 
@@ -184,15 +327,25 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
           onSuccess: function() {
             Swal.fire({
               title: 'Berhasil!',
-              text: 'Pembayaran sukses. Kuota kamu segera ditambahkan.',
+              text: 'Pembayaran sukses. Diamond kamu segera ditambahkan.',
               icon: 'success',
               confirmButtonColor: '#1d4ed8'
             }).then(() => {
-              window.location.reload();
+              const targetTryoutId = sessionStorage.getItem('targetTryoutId');
+              if (targetTryoutId) {
+                window.location.href = `/katalog-tryout/${targetTryoutId}`;
+              } else if (isDashboard) {
+                window.location.reload();
+              } else {
+                window.location.href = '/dashboard';
+              }
             });
           },
           onPending: function() {
-            Swal.fire('Menunggu', 'Selesaikan pembayaranmu sesuai petunjuk.', 'info');
+            Swal.fire('Menunggu', 'Selesaikan pembayaranmu sesuai petunjuk.', 'info')
+              .then(() => {
+                if (!isDashboard) window.location.href = '/dashboard/riwayat-transaksi';
+              });
           },
           onError: function() {
             Swal.fire('Gagal', 'Pembayaran gagal diproses.', 'error');
@@ -207,9 +360,7 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
   };
 
   return (
-    <div className={`relative bg-white rounded-2xl border-2 p-6 transition-all ${
-      favorite ? 'border-blue-600 shadow-xl shadow-blue-700/10' : 'border-slate-200 hover:border-slate-300'
-    }`}>
+    <div className={`relative bg-white rounded-2xl border-2 p-6 transition-all ${map.border}`}>
       <div className="absolute top-4 right-4 flex gap-2">
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-gradient-to-r from-red-500 to-red-600 text-white text-xs font-bold shadow-sm">
           <Zap className="w-3 h-3 fill-white" strokeWidth={0} /> Diskon {discount}%
@@ -223,30 +374,28 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
 
       <div className="grid md:grid-cols-[auto_1fr_auto] gap-6 items-start">
         <div className="shrink-0">
-          <div className={`w-20 h-20 rounded-2xl flex items-center justify-center ${
-            favorite ? 'bg-gradient-to-br from-blue-500 to-blue-700' : 'bg-gradient-to-br from-slate-100 to-slate-200'
-          }`}>
+          <div className={`w-20 h-20 rounded-2xl flex items-center justify-center ${map.iconBg}`}>
             <Gem className={`w-10 h-10 ${favorite ? 'text-white' : 'text-slate-500'}`} strokeWidth={1.5} />
           </div>
         </div>
 
         <div className="min-w-0">
-          <p className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-1">{subtitle}</p>
+          <p className={`text-xs font-bold uppercase tracking-wider mb-1 ${map.text}`}>{subtitle}</p>
           <h3 className="text-xl font-extrabold text-slate-900 mb-2">{name}</h3>
           <div className="flex items-baseline gap-2 mb-4">
             <span className="text-sm line-through text-slate-400">Rp{originalPrice.toLocaleString('id-ID')}</span>
             <span className="text-3xl font-extrabold text-red-600">Rp{price.toLocaleString('id-ID')}</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-xs font-semibold mb-4">
+          <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold mb-4 ${map.badgeBg}`}>
             <Target className="w-3.5 h-3.5" /> Hanya Rp{perTryout.toLocaleString('id-ID')}/tryout
           </div>
 
           <ul className="space-y-2">
             {features.map((f: string, i: number) => (
               <li key={i} className="flex items-start gap-2 text-sm text-slate-700">
-                <div className="w-4 h-4 rounded-full bg-blue-100 flex items-center justify-center shrink-0 mt-0.5">
-                  <Check className="w-2.5 h-2.5 text-blue-700" strokeWidth={3} />
+                <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${map.checkBg}`}>
+                  <Check className={`w-2.5 h-2.5 ${map.checkIcon}`} strokeWidth={3} />
                 </div>
                 <span>{f}</span>
               </li>
@@ -255,22 +404,9 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         </div>
 
         <div className="md:w-48 shrink-0 flex md:flex-col gap-2 md:self-end">
-          <button className="flex-1 md:w-full px-4 py-3 rounded-xl border-2 border-blue-600 text-blue-700 font-bold text-sm hover:bg-blue-50 transition">
-            Selengkapnya
+          <button onClick={handleBuy} className={`flex-1 md:w-full px-4 py-3 rounded-xl font-bold text-sm transition shadow-md flex items-center justify-center ${map.btnBg}`}>
+            Beli Sekarang
           </button>
-          {isDashboard ? (
-            <button onClick={handleBuy} className={`flex-1 md:w-full px-4 py-3 rounded-xl font-bold text-sm transition shadow-md flex items-center justify-center ${
-              favorite ? 'bg-blue-700 text-white hover:bg-blue-800 shadow-blue-700/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
-            }`}>
-              Beli Sekarang
-            </button>
-          ) : (
-            <Link href="/login" className={`flex-1 md:w-full px-4 py-3 rounded-xl font-bold text-sm transition shadow-md flex items-center justify-center ${
-              favorite ? 'bg-blue-700 text-white hover:bg-blue-800 shadow-blue-700/20' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/10'
-            }`}>
-              Beli Sekarang
-            </Link>
-          )}
         </div>
       </div>
     </div>

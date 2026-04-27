@@ -12,14 +12,24 @@ interface RootLayoutProps {
   children: ReactNode;
 }
 
+// Tentukan URL Midtrans Snap berdasarkan mode (sandbox / production)
+const isProduction = process.env.NEXT_PUBLIC_MIDTRANS_MODE === 'production';
+const snapUrl = isProduction
+  ? 'https://app.midtrans.com/snap/snap.js'
+  : 'https://app.sandbox.midtrans.com/snap/snap.js';
+const clientKey = isProduction
+  ? process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY
+  : process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY;
+
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="id" suppressHydrationWarning>
       <body suppressHydrationWarning>
         {children}
-        <Script 
-          src="https://app.sandbox.midtrans.com/snap/snap.js" 
-          data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
+        {/* Midtrans Snap.js — URL mengikuti mode (sandbox / production) */}
+        <Script
+          src={snapUrl}
+          data-client-key={clientKey}
           strategy="lazyOnload"
         />
       </body>

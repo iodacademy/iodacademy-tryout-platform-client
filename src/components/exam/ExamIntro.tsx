@@ -11,7 +11,7 @@ interface ExamIntroProps {
 
 export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroProps) {
   const attemptCount = tryout.attemptCount ?? 0;
-  const maxAttempts = tryout.maxAttempts ?? 3;
+  const maxAttempts = tryout.maxAttempts ?? 1;
   const nextAttemptNumber = tryout.nextAttemptNumber ?? (attemptCount + 1);
   const isRetake = attemptCount > 0;
 
@@ -25,7 +25,7 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
             id: st.id,
             name: st.name,
             questionCount: st.questionCount || 0,
-            duration: st.duration || 30,
+            duration: st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30,
           });
         });
       } else {
@@ -33,7 +33,7 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
           id: jt.id,
           name: jt.name,
           questionCount: jt.questionCount || 0,
-          duration: jt.duration || 30,
+          duration: jt.durationMinutes || jt.duration || 30,
         });
       }
     });
@@ -146,12 +146,16 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
             {/* Info Peserta */}
             <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200 mb-6">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
-                  {user.initials}
-                </div>
+                {user.photoURL ? (
+                  <img src={user.photoURL} alt={user.nama} className="w-10 h-10 rounded-full object-cover shadow-sm border border-slate-200" />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-blue-700 text-white flex items-center justify-center font-bold text-sm">
+                    {user.initials}
+                  </div>
+                )}
                 <div>
                   <p className="font-bold text-slate-900 text-sm">{user.nama}</p>
-                  <p className="text-xs text-slate-500">{user.unit || 'Peserta Tryout'}</p>
+                  <p className="text-xs text-slate-500">{user.email || user.unit || 'Peserta Tryout'}</p>
                 </div>
               </div>
             </div>

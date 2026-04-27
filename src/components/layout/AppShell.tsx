@@ -76,13 +76,23 @@ const buildInitials = (fullName: string) => {
   return initials || 'US';
 };
 
-const resolveInstitution = (institution: string, city: string, province: string) => {
-  if (institution.trim()) {
-    return institution.trim();
+const resolveSubscriptionStatus = (
+  institution: string,
+  city: string,
+  province: string,
+  tryoutQuota?: number,
+  packageName?: string,
+) => {
+  // Prioritas 1: Tampilkan nama paket jika ada
+  if (packageName?.trim()) return packageName.trim();
+  // Prioritas 2: Status kuota
+  if (typeof tryoutQuota === 'number') {
+    return tryoutQuota > 0 ? `Paket Aktif · ${tryoutQuota} kuota` : 'Tidak Aktif';
   }
-
+  // Prioritas 3: Institusi / lokasi
+  if (institution.trim()) return institution.trim();
   const location = [city.trim(), province.trim()].filter(Boolean).join(', ');
-  return location || 'Peserta Paket Terdaftar';
+  return location || 'Tidak Aktif';
 };
 
 const mapProfileToSidebarUser = (
@@ -93,6 +103,9 @@ const mapProfileToSidebarUser = (
     institution?: string;
     city?: string;
     province?: string;
+    photoURL?: string;
+    tryoutQuota?: number;
+    packageName?: string;
   },
   fallback: DemoUser,
 ): DemoUser => {
@@ -103,12 +116,19 @@ const mapProfileToSidebarUser = (
     nama: name,
     initials: buildInitials(name),
     nik: email,
-    unit: resolveInstitution(profile.institution ?? '', profile.city ?? '', profile.province ?? ''),
+    photoURL: profile.photoURL || '',
+    unit: resolveSubscriptionStatus(
+      profile.institution ?? '',
+      profile.city ?? '',
+      profile.province ?? '',
+      profile.tryoutQuota,
+      profile.packageName,
+    ),
   };
 };
 
 const mapAuthToSidebarUser = (
-  firebaseUser: { displayName: string | null; email: string | null },
+  firebaseUser: { displayName: string | null; email: string | null; photoURL?: string | null },
   fallback: DemoUser,
 ): DemoUser => {
   const fallbackName = firebaseUser.displayName?.trim() || firebaseUser.email?.split('@')[0] || fallback.nama;
@@ -117,6 +137,7 @@ const mapAuthToSidebarUser = (
     nama: fallbackName,
     initials: buildInitials(fallbackName),
     nik: firebaseUser.email?.trim() || fallback.nik,
+    photoURL: firebaseUser.photoURL || undefined,
     unit: fallback.unit,
   };
 };
@@ -145,7 +166,7 @@ export default function AppShell({ children, user = DUMMY_USER }: AppShellProps)
           nama: email.split('@')[0],
           initials: email[0].toUpperCase(),
           nik: email,
-          unit: 'Peserta',
+          unit: 'Tidak Aktif',
         };
 
         if (profile) {

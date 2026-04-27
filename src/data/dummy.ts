@@ -45,6 +45,7 @@ export interface DemoUser {
   nik: string;
   unit: string;
   initials: string;
+  photoURL?: string;
 }
 
 export const SUBTEST_ORDER: SubtestKey[] = ['TWK', 'TIU', 'TKP'];

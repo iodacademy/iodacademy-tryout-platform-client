@@ -2,6 +2,7 @@
 
 import { Clock, GraduationCap, X, Maximize2 } from 'lucide-react';
 import type { ExamAnswers, ExamQuestion, SubtestInfo } from '@/store/examStore';
+import Logo from '@/components/ui/Logo';
 
 interface SubtestTabsProps {
   tryout: any;
@@ -50,12 +51,9 @@ export default function SubtestTabs({
         {/* Left Section: Branding & Tryout Info */}
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
-              <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-white" strokeWidth={2.5} />
-            </div>
-            <div className="flex flex-col">
-              <p className="text-[7px] sm:text-[8px] font-bold text-blue-400 uppercase tracking-widest leading-none mb-0.5">CAT System</p>
-              <h1 className="text-xs sm:text-sm font-black tracking-tight leading-none">IODA ACADEMY</h1>
+            <div className="flex flex-col justify-center">
+              <p className="text-[7px] sm:text-[8px] font-bold text-blue-400 uppercase tracking-widest leading-none mb-1">CAT System</p>
+              <Logo variant="white" className="w-24 sm:w-32 h-auto" />
             </div>
           </div>
           <div className="h-5 w-px bg-slate-700 hidden lg:block" />

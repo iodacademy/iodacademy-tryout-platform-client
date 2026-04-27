@@ -11,6 +11,7 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  arrayUnion,
   Timestamp,
   type DocumentData,
   type Firestore,
@@ -264,6 +265,11 @@ export const updateUserProfile = async (uid: string, updates: UserProfileUpdateI
   const profileRef = userDocRef(db, normalizedUid);
   const payload: PartialWithFieldValue<UserProfileDoc> = {};
 
+  // Tambah dukungan update nama
+  if (updates.name !== undefined) {
+    payload.name = updates.name.trim();
+  }
+
   if (updates.city !== undefined) {
     payload.city = updates.city.trim();
   }
@@ -431,6 +437,82 @@ export const activateTryoutForUser = async (input: ActivateTryoutInput): Promise
       quotaBefore,
       quotaAfter,
     };
+  });
+};
+
+/**
+ * Menambah paket soal baru ke tryout yang SUDAH AKTIF.
+ * Berbeda dengan activateTryoutForUser yang membuat dokumen baru,
+ * fungsi ini menambahkan ke assignedPakets yang sudah ada.
+ * Siswa boleh menukar semua sisa kuotanya sekaligus (tidak ada batas atas).
+ */
+export const addMorePaketsToActiveTryout = async (input: {
+  uid: string;
+  tryoutId: string;
+  quotaCost: number;
+}): Promise<{ added: number; quotaBefore: number; quotaAfter: number; newPakets: string[] }> => {
+  const normalizedUid = requireText(input.uid, 'INVALID_UID');
+  const normalizedTryoutId = requireText(input.tryoutId, 'INVALID_TRYOUT_ID');
+  const quotaCost = toPositiveInteger(input.quotaCost ?? 1) ?? 1;
+  const db = getDbOrThrow();
+
+  const profileRef = userDocRef(db, normalizedUid);
+  const activeRef = activeTryoutDocRef(db, normalizedUid, normalizedTryoutId);
+  const transactionsRef = quotaTransactionsCollectionRef(db, normalizedUid);
+  const txRef = doc(transactionsRef);
+
+  // Tarik semua paket dari pool tryout ini
+  const paketsRef = collection(db, 'tryouts', normalizedTryoutId, 'pakets');
+  const paketsSnap = await getDocs(paketsRef);
+  const allPaketIds = paketsSnap.docs.map(d => d.id);
+
+  return runTransaction(db, async (transaction) => {
+    const [userSnap, activeSnap] = await Promise.all([
+      transaction.get(profileRef),
+      transaction.get(activeRef),
+    ]);
+
+    if (!userSnap.exists()) throw new Error('USER_NOT_FOUND');
+    if (!activeSnap.exists()) throw new Error('TRYOUT_NOT_ACTIVATED');
+
+    const userProfile = userSnap.data();
+    if (!userProfile.isActive) throw new Error('USER_SUSPENDED');
+
+    const quotaBefore = toNonNegativeInteger(userProfile.tryoutQuota);
+    if (quotaBefore < quotaCost) throw new Error('INSUFFICIENT_QUOTA');
+
+    // Filter paket yang sudah dimiliki agar tidak duplikat
+    const alreadyAssigned: string[] = activeSnap.data().assignedPakets || [];
+    const available = allPaketIds.filter(id => !alreadyAssigned.includes(id));
+
+    if (available.length === 0) {
+      throw new Error('NO_MORE_PAKETS_AVAILABLE');
+    }
+
+    // Pilih secara acak sejumlah quotaCost (atau maksimal yang tersedia)
+    const toAdd = Math.min(quotaCost, available.length);
+    const newPakets = [...available].sort(() => 0.5 - Math.random()).slice(0, toAdd);
+    const quotaAfter = quotaBefore - toAdd;
+
+    // 1. Update assignedPakets di activeTryout (arrayUnion menambah tanpa duplikat)
+    transaction.set(activeRef, { assignedPakets: arrayUnion(...newPakets) }, { merge: true });
+
+    // 2. Potong kuota user
+    transaction.set(profileRef, { tryoutQuota: quotaAfter }, { merge: true });
+
+    // 3. Catat di quotaTransactions
+    transaction.set(txRef, {
+      type: 'debit',
+      amount: toAdd,
+      balanceBefore: quotaBefore,
+      balanceAfter: quotaAfter,
+      refType: 'activation',
+      refId: normalizedTryoutId,
+      note: `Tambah ${toAdd} paket soal ke tryout ${normalizedTryoutId}`,
+      createdAt: serverTimestamp(),
+    });
+
+    return { added: toAdd, quotaBefore, quotaAfter, newPakets };
   });
 };
 
@@ -630,7 +712,7 @@ export const saveTryoutProgress = async (input: {
       answers: input.answers,
       timeUsedSeconds: input.timeUsedSeconds,
       updatedAt: serverTimestamp(),
-    },
+    } as any,
     { merge: true },
   );
 };

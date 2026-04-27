@@ -44,7 +44,7 @@ export function calculateScore(
     let answered = 0;
 
     subtestQuestions.forEach((question, index) => {
-      const answer = subtestAnswers[index];
+      const answer = (subtestAnswers as any)[index];
       if (answer === undefined) {
         return;
       }
@@ -52,7 +52,7 @@ export function calculateScore(
       answered += 1;
 
       if ('scores' in question && Array.isArray(question.scores)) {
-        raw += question.scores[answer] ?? 0;
+        raw += (question.scores as any[])[answer] ?? 0;
         return;
       }
 

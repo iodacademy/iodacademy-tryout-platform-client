@@ -16,16 +16,16 @@ const navItems = [
   {
     id: 'paket',
     label: 'Tryout Saya',
-    href: '/dashboard/tryout-saya',
+    href: '/tryout-saya',
     icon: Package,
-    isActive: (pathname: string) => pathname === '/dashboard/tryout-saya',
+    isActive: (pathname: string) => pathname === '/tryout-saya',
   },
   {
     id: 'mandiri',
-    label: 'Katalog',
-    href: '/tryout-mandiri',
+    label: 'Katalog Tryout',
+    href: '/katalog-tryout',
     icon: BookOpen,
-    isActive: (pathname: string) => pathname === '/tryout-mandiri',
+    isActive: (pathname: string) => pathname === '/katalog-tryout',
   },
 ];
 
@@ -51,7 +51,7 @@ export default function BottomNav() {
               key={item.id}
               href={item.href}
               className={`flex flex-col items-center justify-center gap-1 rounded-xl px-3 py-2.5 transition ${
-                isActive ? 'bg-blue-700 text-white shadow-md shadow-blue-700/20' : 'text-slate-500 hover:bg-slate-100'
+                isActive ? 'bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-premium' : 'text-slate-500 hover:bg-slate-100 hover:text-blue-700'
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={2.2} />

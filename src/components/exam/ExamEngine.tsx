@@ -287,8 +287,8 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
                 Soal <span className="text-slate-900 font-bold">{currentQuestionIndex + 1}</span> dari {subtestQuestions.length}
               </p>
             </div>
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-8 shadow-sm">
-              <p className="text-base sm:text-lg text-slate-900 leading-relaxed font-semibold mb-4 sm:mb-6 whitespace-pre-line tracking-tight">{question.text}</p>
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 md:p-10 shadow-sm">
+              <p className="text-base sm:text-lg md:text-xl text-slate-900 leading-relaxed font-semibold mb-5 sm:mb-6 whitespace-pre-line tracking-tight">{question.text}</p>
               
               {question.images && question.images.length > 0 && (
                 <div className="mb-6 space-y-4 flex flex-col items-center">
@@ -299,7 +299,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
                         alt={`Soal ${currentQuestionIndex + 1}`} 
                         width={800}
                         height={500}
-                        className="max-h-[250px] sm:max-h-[400px] w-auto object-contain"
+                        className="max-h-[300px] sm:max-h-[500px] w-auto object-contain"
                         priority={idx === 0}
                       />
                     </div>
@@ -307,18 +307,18 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
                 </div>
               )}
 
-              <div className="space-y-2.5">
+              <div className="space-y-3 sm:space-y-3">
                 {question.options.map((option, index) => {
                   const isSelected = answers[question.id] === index;
                   const letter = String.fromCharCode(65 + index);
 
-                  const optionImageUrl = option.imageUrl || option.image || option.url || option.externalUrl;
+                  const optionImageUrl = (option as any).imageUrl || (option as any).image || (option as any).url || (option as any).externalUrl;
 
                   return (
                     <button
                       key={index}
                       onClick={() => selectAnswer(question.id, index)}
-                      className={`w-full text-left p-3 sm:p-4 rounded-xl border-2 transition-all flex items-start gap-3 sm:gap-4 group ${
+                      className={`w-full text-left p-3 sm:p-4 rounded-xl border-2 transition-all flex items-center gap-3 sm:gap-4 group ${
                         isSelected
                           ? 'border-blue-600 bg-blue-50 shadow-sm shadow-blue-600/10'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
@@ -331,21 +331,21 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
                       >
                         {letter}
                       </div>
-                      <div className={`text-xs sm:text-sm leading-relaxed pt-1 sm:pt-1.5 text-left ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-700 font-normal'}`}>
+                      <div className={`text-sm sm:text-base leading-relaxed text-left flex-1 ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-700 font-normal'}`}>
                         {option.text && <p className="whitespace-pre-line">{option.text}</p>}
                         {optionImageUrl && (
-                          <div className="mt-3 relative max-w-full overflow-hidden rounded-lg border border-slate-200 bg-white flex justify-start">
+                          <div className="mt-4 relative max-w-full overflow-hidden rounded-lg border border-slate-200 bg-white flex justify-start">
                             <Image 
                               src={optionImageUrl} 
                               alt={`Opsi ${letter}`} 
                               width={400}
                               height={250}
-                              className="max-h-[180px] w-auto object-contain"
+                              className="max-h-[200px] w-auto object-contain"
                             />
                           </div>
                         )}
                       </div>
-                      {isSelected && <CheckCircle2 className="w-5 h-5 text-blue-700 shrink-0 mt-1.5 ml-auto" />}
+                      {isSelected && <CheckCircle2 className="w-6 h-6 text-blue-700 shrink-0 mt-2 ml-auto" />}
                     </button>
                   );
                 })}
@@ -353,24 +353,24 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
             </div>
 
             {/* Desktop Navigation (Hidden on Mobile) */}
-            <div className="hidden lg:flex mt-10 items-center justify-between gap-3 border-t border-slate-100 pt-6">
+            <div className="hidden lg:flex sticky bottom-0 z-20 bg-slate-50/95 backdrop-blur-sm mt-6 -mx-2 px-2 py-4 border-t border-slate-200/50 items-center justify-between gap-3 shadow-[0_-15px_15px_-10px_rgba(248,250,252,1)] rounded-t-3xl">
               <button
                 onClick={() => toggleFlag(question.id)}
                 className={`px-5 py-3 rounded-xl font-bold text-sm transition inline-flex items-center gap-2 ${
                   flagged[question.id]
-                    ? 'bg-amber-500 text-white hover:bg-amber-600'
-                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-amber-500 text-white hover:bg-amber-600 shadow-md shadow-amber-500/20'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:shadow-sm'
                 }`}
               >
                 <Flag className={`w-4 h-4 ${flagged[question.id] ? 'fill-white' : ''}`} />
                 {flagged[question.id] ? 'Hapus Tanda' : 'Ragu-ragu'}
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <button
                   onClick={goPrev}
                   disabled={isFirstQuestion}
-                  className="px-4 py-3 rounded-xl border border-slate-200 text-slate-700 font-semibold text-sm hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
+                  className="px-5 py-3 rounded-xl border border-slate-200 bg-white text-slate-700 font-bold text-sm hover:bg-slate-50 hover:shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5"
                 >
                   <ChevronLeft className="w-4 h-4" /> Sebelumnya
                 </button>
@@ -384,7 +384,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
                 ) : (
                   <button
                     onClick={goNext}
-                    className="px-5 py-3 rounded-xl bg-blue-700 text-white font-bold text-sm hover:bg-blue-800 transition shadow-md shadow-blue-700/20 inline-flex items-center gap-1.5"
+                    className="px-6 py-3 rounded-xl bg-blue-700 text-white font-bold text-sm hover:bg-blue-800 transition shadow-md shadow-blue-700/20 inline-flex items-center gap-1.5"
                   >
                     Selanjutnya <ChevronRight className="w-4 h-4" />
                   </button>

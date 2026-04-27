@@ -12,14 +12,54 @@ html {
   scroll-behavior: smooth;
 }
 
-body {
-  margin: 0;
-  background: #f8fafc;
-  color: #0f172a;
-  font-family:
-    "Plus Jakarta Sans",
-    -apple-system,
-    sans-serif;
+@layer base {
+  html {
+    /* Skala font root secara otomatis berdasarkan lebar layar untuk layar resolusi sangat besar (misal 4K/iMac) */
+    font-size: clamp(14px, 0.4vw + 10px, 22px);
+  }
+  
+  body {
+    @apply bg-slate-50 text-slate-900 font-sans min-h-screen antialiased transition-colors duration-300;
+  }
+  h1 { @apply text-[20px] lg:text-[24px] font-bold; }
+  h2 { @apply text-[18px] lg:text-[20px] font-bold; }
+  .text-sub { font-size: 10px; }
+  .text-sub-sub { font-size: 9px; }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-white/80 backdrop-blur-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.03)];
+    border: 1px solid rgba(255, 255, 255, 0.9);
+  }
+  .glass-input {
+    @apply bg-white/40 border-2 border-slate-300 transition-all duration-200;
+  }
+  .glass-input:focus {
+    @apply bg-white/80 border-primary shadow-[0_4px_12px_rgba(29,78,216,0.08)] outline-none;
+  }
+
+  /* Responsive Table to Cards on Mobile */
+  @media (max-width: 1024px) {
+    .responsive-table thead {
+      display: none;
+    }
+    .responsive-table tbody, .responsive-table tr, .responsive-table td {
+      display: block;
+      width: 100%;
+    }
+    .responsive-table tr {
+      @apply mb-4 p-4 bg-white/60 backdrop-blur-md border border-slate-200/50 rounded-xl shadow-sm relative;
+    }
+    .responsive-table td {
+      @apply flex flex-col items-start;
+      border: none;
+      padding: 0.5rem 0;
+    }
+    .responsive-table td:last-child {
+      @apply mt-3 pt-3 border-t border-slate-200/50 flex-row justify-end items-center;
+    }
+  }
 }
 
 .homepage{
@@ -27,4 +67,67 @@ body {
 }
 .homepage nav{
   padding: 0;
+}
+
+/* SweetAlert2 Global Custom Theme */
+.swal2-container {
+  @apply backdrop-blur-sm bg-slate-900/40;
+}
+
+.swal2-popup {
+  @apply rounded-[2.5rem] border border-slate-100 shadow-2xl p-2 pb-6 !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+}
+
+.swal2-title {
+  @apply text-xl md:text-2xl font-black text-slate-900 tracking-tight pt-6 !important;
+}
+
+.swal2-html-container {
+  @apply text-sm md:text-base text-slate-500 font-medium px-4 mt-2 !important;
+}
+
+.swal2-actions {
+  @apply mt-8 gap-3 flex-col sm:flex-row-reverse w-full px-6 sm:px-8 !important;
+}
+
+.swal2-confirm {
+  @apply w-full sm:w-auto bg-blue-700 hover:bg-blue-800 text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-blue-700/20 transition-all text-sm flex-1 !important;
+}
+
+.swal2-cancel {
+  @apply w-full sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-600 px-8 py-3.5 rounded-2xl font-bold transition-all text-sm m-0 mt-3 sm:mt-0 flex-1 !important;
+}
+
+.swal2-icon {
+  @apply border-0 mt-8 mb-2 !important;
+}
+
+.swal2-icon.swal2-success {
+  @apply text-emerald-500 bg-emerald-50 rounded-full !important;
+}
+.swal2-icon.swal2-success [class^='swal2-success-line'] {
+  @apply bg-emerald-500 !important;
+}
+.swal2-icon.swal2-success .swal2-success-ring {
+  @apply border-emerald-100 border-4 !important;
+}
+
+.swal2-icon.swal2-error {
+  @apply text-red-500 bg-red-50 rounded-full !important;
+}
+.swal2-icon.swal2-error [class^='swal2-x-mark-line'] {
+  @apply bg-red-500 !important;
+}
+
+.swal2-icon.swal2-info {
+  @apply text-blue-500 bg-blue-50 rounded-full border-4 border-blue-100 !important;
+}
+
+.swal2-icon.swal2-warning {
+  @apply text-amber-500 bg-amber-50 rounded-full border-4 border-amber-100 !important;
+}
+
+.swal2-icon.swal2-question {
+  @apply text-indigo-500 bg-indigo-50 rounded-full border-4 border-indigo-100 !important;
 }

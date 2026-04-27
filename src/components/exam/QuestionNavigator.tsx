@@ -44,12 +44,16 @@ export default function QuestionNavigator({
         {/* Desktop Content (Tetap Sama) */}
         <div className="p-4 border-b border-slate-100 bg-slate-50/50 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
-              {user.initials}
-            </div>
+            {user.photoURL || user.photoUrl ? (
+              <img src={user.photoURL || user.photoUrl} alt="Profile" className="w-10 h-10 rounded-full object-cover shadow-sm shrink-0" />
+            ) : (
+              <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+                {user.initials}
+              </div>
+            )}
             <div className="min-w-0">
               <p className="font-bold text-slate-900 text-xs truncate uppercase tracking-tight">{user.nama}</p>
-              <p className="text-[10px] font-medium text-slate-500 truncate">{user.unit || 'Peserta Ujian'}</p>
+              <p className="text-[10px] font-medium text-slate-500 truncate">{user.email || 'Peserta Tryout'}</p>
             </div>
           </div>
         </div>
@@ -89,7 +93,7 @@ export default function QuestionNavigator({
           </div>
         </div>
 
-        <div className="shrink-0 p-4 border-t border-slate-100 bg-slate-50/30">
+        <div className="shrink-0 p-4 pb-8 border-t border-slate-100 bg-slate-50/30">
           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mb-4">
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 rounded-sm bg-emerald-500" />
