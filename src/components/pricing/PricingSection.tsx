@@ -280,7 +280,6 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         const { loginWithGoogle } = await import('@/lib/firebase/authService');
         const { setClientAuthSession } = await import('@/lib/auth/sessionClient');
 
-        // Tidak perlu Swal popup — langsung trigger Google SSO
         const profile = await loginWithGoogle();
         if (profile) {
           setClientAuthSession(profile.uid ?? '', profile.email ?? '');
@@ -306,64 +305,87 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         }
       });
 
-      const res = await fetch('/api/midtrans/snap', {
+      // Call the unified checkout API
+      const res = await fetch('/api/payment/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           packageId: id,
           uid: uid,
           userEmail: email,
-          userName: userName
+          userName: userName,
         })
       });
 
       const data = await res.json();
-
       if (!res.ok) throw new Error(data.error || 'Gagal memuat pembayaran');
 
-      // Dynamically load the correct Snap.js based on the mode from server
-      const midtransMode = data.mode || 'sandbox';
-      const clientKey = midtransMode === 'production'
-        ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
-        : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
-      
-      await loadMidtransSnap(midtransMode, clientKey);
-      Swal.close();
+      // ---- Handle based on gateway type ----
+      if (data.type === 'popup' && data.gateway === 'midtrans') {
+        // Midtrans Snap popup flow
+        const midtransMode = data.midtransMode || 'sandbox';
+        const clientKey = midtransMode === 'production'
+          ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
+          : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
 
-      // @ts-ignore
-      if (window.snap) {
+        await loadMidtransSnap(midtransMode, clientKey);
+        Swal.close();
+
         // @ts-ignore
-        window.snap.pay(data.token, {
-          onSuccess: function() {
-            Swal.fire({
-              title: 'Berhasil!',
-              text: 'Pembayaran sukses. Diamond kamu segera ditambahkan.',
-              icon: 'success',
-              confirmButtonColor: '#1d4ed8'
-            }).then(() => {
-              const targetTryoutId = sessionStorage.getItem('targetTryoutId');
-              if (targetTryoutId) {
-                window.location.href = `/katalog-tryout/${targetTryoutId}`;
-              } else if (isDashboard) {
-                window.location.reload();
-              } else {
-                window.location.href = '/dashboard';
-              }
-            });
-          },
-          onPending: function() {
-            Swal.fire('Menunggu', 'Selesaikan pembayaranmu sesuai petunjuk.', 'info')
-              .then(() => {
-                if (!isDashboard) window.location.href = '/dashboard/riwayat-transaksi';
+        if (window.snap) {
+          // @ts-ignore
+          window.snap.pay(data.token, {
+            onSuccess: function() {
+              Swal.fire({
+                title: 'Berhasil!',
+                text: 'Pembayaran sukses. Diamond kamu segera ditambahkan.',
+                icon: 'success',
+                confirmButtonColor: '#1d4ed8'
+              }).then(() => {
+                const targetTryoutId = sessionStorage.getItem('targetTryoutId');
+                if (targetTryoutId) {
+                  window.location.href = `/katalog-tryout/${targetTryoutId}`;
+                } else if (isDashboard) {
+                  window.location.reload();
+                } else {
+                  window.location.href = '/dashboard';
+                }
               });
-          },
-          onError: function() {
-            Swal.fire('Gagal', 'Pembayaran gagal diproses.', 'error');
+            },
+            onPending: function() {
+              Swal.fire('Menunggu', 'Selesaikan pembayaranmu sesuai petunjuk.', 'info')
+                .then(() => {
+                  if (!isDashboard) window.location.href = '/dashboard/riwayat-transaksi';
+                });
+            },
+            onError: function() {
+              Swal.fire('Gagal', 'Pembayaran gagal diproses.', 'error');
+            }
+          });
+        } else {
+          Swal.fire('Error', 'Sistem pembayaran belum siap, coba lagi nanti.', 'error');
+        }
+
+      } else if (data.type === 'redirect' && data.gateway === 'mayar') {
+        // Mayar redirect flow — open invoice in new tab
+        Swal.fire({
+          title: 'Halaman Pembayaran Siap',
+          html: `<p class="text-sm text-slate-600">Kamu akan diarahkan ke halaman pembayaran <strong>Mayar</strong> untuk menyelesaikan transaksi.</p>`,
+          icon: 'info',
+          confirmButtonText: 'Buka Halaman Pembayaran',
+          confirmButtonColor: '#1d4ed8',
+          showCancelButton: true,
+          cancelButtonText: 'Batal',
+        }).then((result) => {
+          if (result.isConfirmed && data.invoiceUrl) {
+            window.open(data.invoiceUrl, '_blank');
           }
         });
+
       } else {
-        Swal.fire('Error', 'Sistem pembayaran belum siap, coba lagi nanti.', 'error');
+        Swal.fire('Error', 'Tipe pembayaran tidak dikenali.', 'error');
       }
+
     } catch (err: any) {
       Swal.fire('Gagal', err.message, 'error');
     }
