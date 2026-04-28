@@ -367,13 +367,8 @@ export default function TryoutDetailPage() {
   let totalDuration = tryout.scoringConfig?.duration || 0;
   if (!totalDuration && tryout.jenisTests) {
     tryout.jenisTests.forEach((jt: any) => {
-      if (jt.hasSubtests && jt.subtests) {
-        jt.subtests.forEach((st: any) => {
-          totalDuration += st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30;
-        });
-      } else {
-        totalDuration += jt.durationMinutes || jt.duration || 30;
-      }
+      // jt.durationMinutes sudah merupakan TOTAL durasi untuk jenis tes ini
+      totalDuration += jt.durationMinutes || jt.duration || 30;
     });
   }
   // Fallback terakhir

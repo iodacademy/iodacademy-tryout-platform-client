@@ -20,12 +20,19 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
   if (tryout.jenisTests) {
     tryout.jenisTests.forEach((jt: any) => {
       if (jt.hasSubtests && jt.subtests) {
+        const numSubtests = jt.subtests.length || 1;
+        // jt.durationMinutes adalah TOTAL durasi untuk jenis tes ini
+        // Bagi rata ke setiap subtest
+        const perSubtestDuration = jt.durationMinutes
+          ? Math.round(jt.durationMinutes / numSubtests)
+          : null;
+
         jt.subtests.forEach((st: any) => {
           subtestList.push({
             id: st.id,
             name: st.name,
             questionCount: st.questionCount || 0,
-            duration: st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30,
+            duration: perSubtestDuration || st.durationMinutes || st.duration || 30,
           });
         });
       } else {
