@@ -68,10 +68,10 @@ export default function TryoutIntroPage() {
             const pList = await Promise.all(pSnaps.map(async ps => {
               const data: any = ps.exists() ? ps.data() : { name: `Tryout ${ps.id}` };
               
-              // Jika totalQuestions 0 atau tidak ada, hitung manual dari koleksi questions
-              if (!data.totalQuestions || data.totalQuestions === 0) {
-                try {
-                  const qSnap = await getDocs(collection(db, 'tryouts', tryoutId, 'pakets', ps.id, 'questions'));
+              // Selalu hitung per-subtest question counts agar ExamIntro punya data valid
+              try {
+                const qSnap = await getDocs(collection(db, 'tryouts', tryoutId, 'pakets', ps.id, 'questions'));
+                if (qSnap.size > 0) {
                   data.totalQuestions = qSnap.size;
                   
                   // Hitung per subtes
@@ -83,24 +83,25 @@ export default function TryoutIntroPage() {
                       subtestCounts[stId] = (subtestCounts[stId] || 0) + 1;
                     }
                   });
+                  data.subtestCounts = subtestCounts;
                   
                   // Inject ke jenisTests agar ExamIntro punya data valid
                   const sourceJenisTests = data.jenisTests || tryoutSnap.data()?.jenisTests;
                   if (sourceJenisTests) {
                     data.jenisTests = sourceJenisTests.map((jt: any) => {
                       if (jt.hasSubtests && jt.subtests) {
-                        jt.subtests = jt.subtests.map((st: any) => ({
+                        const enrichedSubtests = jt.subtests.map((st: any) => ({
                           ...st,
                           questionCount: subtestCounts[st.id] || st.questionCount || 0
                         }));
-                        return { ...jt, questionCount: jt.subtests.reduce((a: number, c: any) => a + c.questionCount, 0) };
+                        return { ...jt, subtests: enrichedSubtests, questionCount: enrichedSubtests.reduce((a: number, c: any) => a + c.questionCount, 0) };
                       }
                       return { ...jt, questionCount: subtestCounts[jt.id] || jt.questionCount || 0 };
                     });
                   }
-                } catch (e) {
-                  // ignore
                 }
+              } catch (e) {
+                // ignore — data.totalQuestions tetap dari paket doc
               }
 
               return {
