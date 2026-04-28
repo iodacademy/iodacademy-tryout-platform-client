@@ -65,7 +65,7 @@ export default function BeliKuotaPage() {
         }
       });
 
-      const res = await fetch('/api/midtrans/snap', {
+      const res = await fetch('/api/payment/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -77,55 +77,74 @@ export default function BeliKuotaPage() {
       });
 
       const data = await res.json();
-
       if (!res.ok) throw new Error(data.error || 'Gagal memuat pembayaran');
 
-      // Dynamically load the correct Snap.js based on the mode from server
-      const midtransMode = data.mode || 'sandbox';
-      const clientKey = midtransMode === 'production'
-        ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
-        : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
-      
-      await loadMidtransSnap(midtransMode, clientKey);
-      Swal.close();
+      if (data.type === 'popup' && data.gateway === 'midtrans') {
+        const midtransMode = data.midtransMode || 'sandbox';
+        const clientKey = midtransMode === 'production'
+          ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
+          : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
+        
+        await loadMidtransSnap(midtransMode, clientKey);
+        Swal.close();
 
-      // @ts-ignore
-      if (window.snap) {
         // @ts-ignore
-        window.snap.pay(data.token, {
-          onSuccess: function() {
-            Swal.fire({
-              title: '🎉 Pembayaran Berhasil!',
-              html: `
-                <div style="text-align:center; padding: 8px 0">
-                  <p style="font-size:15px; color:#334155; margin-bottom:8px">
-                    Selamat, kamu telah membeli <strong>${p.name}</strong>!
-                  </p>
-                  <p style="color:#475569; font-size:14px; margin-bottom:10px">
-                    Kamu mendapatkan <strong style="color:#1d4ed8; font-size:18px">${p.quotaAmount || '?'} Diamond 💎</strong>.
-                  </p>
-                  <p style="color:#64748b; font-size:13px; line-height:1.5; margin-bottom:20px; font-style:italic">
-                    Yuk, segera tukarkan Diamond kamu dengan Tryout pilihanmu dan mulai belajar sekarang! 🚀
-                  </p>
-                </div>
-              `,
-              icon: 'success',
-              confirmButtonText: 'Lihat Dashboard',
-              confirmButtonColor: '#1d4ed8',
-              allowOutsideClick: false,
-            }).then(() => {
-              window.location.href = '/dashboard';
-            });
-          },
-          onPending: function() {
-            Swal.fire('Menunggu Pembayaran', 'Silakan selesaikan pembayaran sesuai instruksi dari Midtrans. Diamond akan otomatis ditambahkan setelah konfirmasi.', 'info');
-          },
-          onError: function() {
-            Swal.fire('Pembayaran Gagal', 'Maaf, pembayaran kamu tidak berhasil diproses. Silakan coba lagi.', 'error');
+        if (window.snap) {
+          // @ts-ignore
+          window.snap.pay(data.token, {
+            onSuccess: function() {
+              Swal.fire({
+                title: '🎉 Pembayaran Berhasil!',
+                html: `
+                  <div style="text-align:center; padding: 8px 0">
+                    <p style="font-size:15px; color:#334155; margin-bottom:8px">
+                      Selamat, kamu telah membeli <strong>${p.name}</strong>!
+                    </p>
+                    <p style="color:#475569; font-size:14px; margin-bottom:10px">
+                      Kamu mendapatkan <strong style="color:#1d4ed8; font-size:18px">${p.quotaAmount || '?'} Diamond 💎</strong>.
+                    </p>
+                    <p style="color:#64748b; font-size:13px; line-height:1.5; margin-bottom:20px; font-style:italic">
+                      Yuk, segera tukarkan Diamond kamu dengan Tryout pilihanmu dan mulai belajar sekarang! 🚀
+                    </p>
+                  </div>
+                `,
+                icon: 'success',
+                confirmButtonText: 'Lihat Dashboard',
+                confirmButtonColor: '#1d4ed8',
+                allowOutsideClick: false,
+              }).then(() => {
+                window.location.href = '/dashboard';
+              });
+            },
+            onPending: function() {
+              Swal.fire('Menunggu Pembayaran', 'Silakan selesaikan pembayaran sesuai instruksi. Diamond akan otomatis ditambahkan setelah konfirmasi.', 'info')
+                .then(() => {
+                  window.location.href = '/dashboard/riwayat-transaksi';
+                });
+            },
+            onError: function() {
+              Swal.fire('Pembayaran Gagal', 'Maaf, pembayaran kamu tidak berhasil diproses. Silakan coba lagi.', 'error');
+            }
+          });
+        } else {
+          Swal.fire('Error', 'Sistem pembayaran belum siap, mohon refresh halaman.', 'error');
+        }
+      } else if (data.type === 'redirect' && data.gateway === 'mayar') {
+        Swal.fire({
+          title: 'Halaman Pembayaran Siap',
+          html: `<p class="text-sm text-slate-600">Kamu akan diarahkan ke halaman pembayaran <strong>Mayar</strong> untuk menyelesaikan transaksi.</p>`,
+          icon: 'info',
+          confirmButtonText: 'Buka Halaman Pembayaran',
+          confirmButtonColor: '#1d4ed8',
+          showCancelButton: true,
+          cancelButtonText: 'Batal',
+        }).then((result) => {
+          if (result.isConfirmed && data.invoiceUrl) {
+            window.open(data.invoiceUrl, '_blank');
           }
         });
       } else {
-        Swal.fire('Error', 'Sistem Midtrans belum termuat, mohon refresh halaman.', 'error');
+        Swal.fire('Error', 'Tipe pembayaran tidak dikenali.', 'error');
       }
     } catch (err: any) {
       Swal.fire('Gagal', err.message, 'error');
