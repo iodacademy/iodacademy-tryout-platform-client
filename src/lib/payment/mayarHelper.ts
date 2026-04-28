@@ -101,8 +101,9 @@ export async function createMayarCheckout(params: {
   const result = await response.json();
 
   if (result.statusCode !== 200) {
-    console.error('[MAYAR] Invoice creation failed:', result);
-    throw new Error(result.messages || 'Gagal membuat invoice Mayar');
+    const errMsg = result.messages || result.message || JSON.stringify(result);
+    console.error('[MAYAR] Invoice creation failed. StatusCode:', result.statusCode, 'Message:', errMsg);
+    throw new Error(`Mayar [${result.statusCode || 'ERR'}]: ${errMsg}`);
   }
 
   const invoiceUrl = result.data.link;
