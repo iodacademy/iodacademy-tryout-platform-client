@@ -379,7 +379,7 @@ export default function TryoutMandiriPage() {
                 <div key={t.id} className="bg-white rounded-3xl border border-slate-200 overflow-hidden flex flex-col group hover:shadow-2xl hover:shadow-blue-900/5 transition-all duration-500 hover:-translate-y-1">
                   {/* Card Body Clickable */}
                   <Link href={`/katalog-tryout/${t.id}`} className="flex-1 flex flex-col cursor-pointer">
-                    <div className="aspect-video bg-slate-50 relative overflow-hidden flex items-center justify-center">
+                    <div className="aspect-[92/100] bg-slate-50 relative overflow-hidden flex items-center justify-center">
                       {t.coverUrl ? (
                         <img src={t.coverUrl} alt={t.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
