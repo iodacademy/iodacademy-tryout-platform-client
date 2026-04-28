@@ -19,6 +19,7 @@ export default function TryoutDetailPage() {
   const [loading, setLoading] = useState(true);
   const [tryout, setTryout] = useState<any>(null);
   const [packetCount, setPacketCount] = useState(0);
+  const [questionsPerPaket, setQuestionsPerPaket] = useState(0);
   const [userProfile, setUserProfile] = useState<any>(null);
   const [uid, setUid] = useState<string | null>(null);
   const [isActive, setIsActive] = useState(false);
@@ -38,21 +39,40 @@ export default function TryoutDetailPage() {
 
         if (tryoutSnap.exists()) {
           const tData = tryoutSnap.data();
+          const pCount = (paketsSnap as any).size || 0;
           
-          // Jika totalQuestions 0 atau tidak ada, hitung manual dari satu paket sample (jika ada)
-          if ((!tData.totalQuestions || tData.totalQuestions === 0) && (paketsSnap as any).size > 0) {
+          // Hitung soal per paket dari sample paket pertama
+          let perPaket = 0;
+          if (pCount > 0) {
             try {
-              const samplePaketId = (paketsSnap as any).docs[0].id;
-              const qSnap = await getDocs(collection(db, 'tryouts', tryoutId, 'pakets', samplePaketId, 'questions'));
-              tData.totalQuestions = qSnap.size;
+              const samplePaketDoc = (paketsSnap as any).docs[0];
+              const sampleData = samplePaketDoc.data();
+              // Prioritas: field totalQuestions di paket doc, lalu hitung manual
+              if (sampleData.totalQuestions && sampleData.totalQuestions > 0) {
+                perPaket = sampleData.totalQuestions;
+              } else {
+                const qSnap = await getDocs(collection(db, 'tryouts', tryoutId, 'pakets', samplePaketDoc.id, 'questions'));
+                perPaket = qSnap.size;
+              }
             } catch (e) {
-              // ignore
+              // Fallback: bagi total dengan jumlah paket
+              if (tData.totalQuestions && pCount > 0) {
+                perPaket = Math.round(tData.totalQuestions / pCount);
+              }
             }
           }
           
+          // Update totalQuestions jika belum ada
+          if (!tData.totalQuestions || tData.totalQuestions === 0) {
+            tData.totalQuestions = perPaket * pCount;
+          }
+          
+          setQuestionsPerPaket(perPaket);
           setTryout({ id: tryoutSnap.id, ...tData });
+          setPacketCount(pCount);
+        } else {
+          setPacketCount((paketsSnap as any).size || 0);
         }
-        setPacketCount((paketsSnap as any).size || 0);
       } catch (err) {
         console.error("Gagal memuat detail tryout:", err);
       }
@@ -494,7 +514,16 @@ export default function TryoutDetailPage() {
                     </div>
                     <div>
                       <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-widest">Soal</p>
-                      <p className="text-xs sm:text-sm font-bold text-slate-700">{tryout.totalQuestions || 0} Butir / Tryout</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-700">{questionsPerPaket || tryout.totalQuestions || 0} Butir / Tryout</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                      <BookOpen className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-widest">Paket Tersedia</p>
+                      <p className="text-xs sm:text-sm font-bold text-slate-700">{packetCount} Paket</p>
                     </div>
                   </div>
                 </div>
