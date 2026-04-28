@@ -10,120 +10,73 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const adminDb = getAdminDb();
-  const debugRef = adminDb.collection('_webhook_debug').doc();
-
+  console.log('[MAYAR-WEBHOOK] ====== INCOMING WEBHOOK ======');
   try {
-    const rawText = await req.text();
-    let payload: any = {};
-
-    try {
-      payload = JSON.parse(rawText);
-    } catch {
-      // Save raw text for debugging
-      await debugRef.set({
-        raw: rawText,
-        error: 'Failed to parse JSON',
-        receivedAt: new Date().toISOString(),
-      });
-      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
-    }
-
-    // ✅ Log EVERYTHING to Firestore for debugging — visible in Firebase Console
-    await debugRef.set({
-      receivedAt: new Date().toISOString(),
-      event: payload.event || null,
-      dataKeys: Object.keys(payload.data || {}),
-      extraData: payload.data?.extraData || null,
-      dataId: payload.data?.id || null,
-      dataTransactionId: payload.data?.transactionId || null,
-      fullPayload: payload,
-    });
-
-    console.log('[MAYAR-WEBHOOK] Saved debug log:', debugRef.id);
-    console.log('[MAYAR-WEBHOOK] FULL PAYLOAD:', JSON.stringify(payload, null, 2));
+    const payload = await req.json();
 
     const { event, data } = payload;
+    console.log('[MAYAR-WEBHOOK] Event:', event, '| TxId:', data?.transactionId || data?.id);
 
     if (!event || !data) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
     }
 
-    // Extract extraData
-    const extraData = data.extraData || data.extra_data || {};
-    console.log('[MAYAR-WEBHOOK] extraData:', JSON.stringify(extraData));
+    // Real Mayar webhook for Invoice payments does NOT include extraData.
+    // The only reliable identifier is data.transactionId (= data.id).
+    // We match this against the `mayarTransactionId` field saved in our transactions collection.
+    const mayarTxId = data.transactionId || data.id || null;
 
-    // Try multiple possible field names for orderId
-    let orderId = extraData.orderId || extraData.noCustomer || null;
-    const uid = extraData.uid || null;
-    const packageId = extraData.packageId || extraData.idProd || null;
-    const activePeriod = extraData.activePeriod || null;
-    const mayarTxId = data.id || data.transactionId || null;
-
-    console.log('[MAYAR-WEBHOOK] Resolved:', { orderId, uid, packageId, mayarTxId });
-
-    // FALLBACK: Find transaction by mayarTransactionId
-    if (!orderId && mayarTxId) {
-      console.log('[MAYAR-WEBHOOK] Searching by mayarTransactionId:', mayarTxId);
-      const txQuery = await adminDb.collection('transactions')
-        .where('mayarTransactionId', '==', mayarTxId)
-        .limit(1)
-        .get();
-
-      if (!txQuery.empty) {
-        orderId = txQuery.docs[0].id;
-        console.log('[MAYAR-WEBHOOK] Found via mayarTransactionId! orderId:', orderId);
-      }
+    if (!mayarTxId) {
+      console.error('[MAYAR-WEBHOOK] No transactionId in payload');
+      return NextResponse.json({ status: 'skipped', reason: 'no transactionId' });
     }
 
-    // Update debug log with resolved values
-    await debugRef.update({
-      resolvedOrderId: orderId,
-      resolvedUid: uid,
-      resolvedMayarTxId: mayarTxId,
-    });
+    // Find our transaction by mayarTransactionId
+    const adminDb = getAdminDb();
+    const txQuery = await adminDb.collection('transactions')
+      .where('mayarTransactionId', '==', mayarTxId)
+      .limit(1)
+      .get();
 
-    if (!orderId) {
-      console.error('[MAYAR-WEBHOOK] ❌ Cannot resolve orderId');
-      await debugRef.update({ processingError: 'Cannot resolve orderId' });
-      return NextResponse.json({ status: 'skipped', reason: 'missing orderId' });
+    if (txQuery.empty) {
+      console.log('[MAYAR-WEBHOOK] No matching transaction found for mayarTxId:', mayarTxId, '- might be from other project, ignoring.');
+      // Return 200 so Mayar doesn't retry (this might be a webhook for another project)
+      return NextResponse.json({ status: 'ok', note: 'transaction not found, ignored' });
     }
 
+    const txDoc = txQuery.docs[0];
+    const orderId = txDoc.id;
+    const txData = txDoc.data();
+
+    console.log('[MAYAR-WEBHOOK] Found transaction! orderId:', orderId, 'currentStatus:', txData.status);
+
+    // Handle payment events
     if (event === 'payment.received' || event === 'payment.paid') {
-      let resolvedUid = uid;
-      if (!resolvedUid) {
-        const txSnap = await adminDb.collection('transactions').doc(orderId).get();
-        if (txSnap.exists) {
-          resolvedUid = txSnap.data()?.uid;
-          console.log('[MAYAR-WEBHOOK] Resolved uid from tx doc:', resolvedUid);
-        }
-      }
+      const uid = txData.uid;
+      const packageId = txData.packageId;
+      const activePeriod = txData.activePeriod;
 
-      if (!resolvedUid) {
-        await debugRef.update({ processingError: 'Cannot resolve uid' });
+      if (!uid) {
+        console.error('[MAYAR-WEBHOOK] No uid in transaction:', orderId);
         return NextResponse.json({ error: 'Missing uid' }, { status: 400 });
       }
 
-      await processPaymentSuccess({ orderId, uid: resolvedUid, packageId, activePeriod });
-      await debugRef.update({ processingResult: 'success', processedAt: new Date().toISOString() });
-      console.log('[MAYAR-WEBHOOK] ✅ Payment processed!');
+      await processPaymentSuccess({ orderId, uid, packageId, activePeriod });
+      console.log('[MAYAR-WEBHOOK] ✅ Diamond added for uid:', uid, 'orderId:', orderId);
 
     } else if (['payment.failed', 'payment.expired', 'payment.cancelled', 'invoice.expired'].includes(event)) {
       await processPaymentFailure(orderId);
-      await debugRef.update({ processingResult: 'failed', processedAt: new Date().toISOString() });
+      console.log('[MAYAR-WEBHOOK] Transaction marked as failed:', orderId);
 
     } else {
-      console.log('[MAYAR-WEBHOOK] Unhandled event:', event);
-      await debugRef.update({ processingResult: 'unhandled_event' });
+      console.log('[MAYAR-WEBHOOK] Unhandled event:', event, '- skipping');
     }
 
+    console.log('[MAYAR-WEBHOOK] ====== WEBHOOK COMPLETE ======');
     return NextResponse.json({ status: 'ok' });
 
   } catch (error: any) {
     console.error('[MAYAR-WEBHOOK] ❌ FATAL ERROR:', error.message);
-    try {
-      await debugRef.update({ processingError: error.message, stack: error.stack });
-    } catch {}
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
