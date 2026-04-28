@@ -9,7 +9,7 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import { activateTryoutForUser, addMorePaketsToActiveTryout, getUserProfile } from '@/lib/firebase/userService';
 import { collection, doc, query, where, onSnapshot, getDocs, getDoc } from 'firebase/firestore';
-import { BookOpen, Gem, ShieldCheck, Zap, ShoppingBag, ArrowRight } from 'lucide-react';
+import { BookOpen, Gem, ShieldCheck, Zap, ShoppingBag, ArrowRight, Target } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 
 import Swal from 'sweetalert2';
@@ -416,10 +416,31 @@ export default function TryoutMandiriPage() {
                     </div>
                     <div className="p-5 flex-1 flex flex-col">
                       <h3 className="text-lg font-bold text-slate-900 mb-1 leading-tight group-hover:text-blue-700 transition-colors mt-2">{t.name}</h3>
-                      <p className="text-xs text-slate-500 mb-4 line-clamp-2 leading-relaxed italic flex-1">
+                      <p className="text-xs text-slate-500 mb-3 line-clamp-2 leading-relaxed italic flex-1">
                         {t.description || `Dapatkan Tryout simulasi ${t.name}.`}
                       </p>
                       
+                      {/* Passing Grade Badges */}
+                      {t.passingGradeConfig && t.jenisTests && (() => {
+                        const pgItems: { name: string; value: number }[] = [];
+                        t.jenisTests.forEach((jt: any) => {
+                          const pgConf = t.passingGradeConfig[jt.id];
+                          if (pgConf?.enabled && pgConf?.showToParticipant) {
+                            pgItems.push({ name: jt.name, value: pgConf.value || 0 });
+                          }
+                        });
+                        if (pgItems.length === 0) return null;
+                        return (
+                          <div className="flex flex-wrap gap-1.5 mb-3">
+                            {pgItems.map((pg, i) => (
+                              <span key={i} className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-full">
+                                <Target className="w-2.5 h-2.5" /> PG {pg.name}: {pg.value}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
                       <div className="flex items-center gap-1.5 text-slate-400 mt-auto">
                         <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                         <span className="text-[11px] font-bold uppercase tracking-tight">Tukar Sesuai Kebutuhan</span>

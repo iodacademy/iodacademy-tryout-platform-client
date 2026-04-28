@@ -6,7 +6,7 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
 
 export default function DaftarPaketSoalPage() {
@@ -164,7 +164,17 @@ export default function DaftarPaketSoalPage() {
     });
   }
   const totalQuestions = subtestList.reduce((a, s) => a + s.questionCount, 0) || tryout.totalQuestions || 0;
-  const passingGrade = tryout.passingGrade || tryout.passingGradeConfig?.enabled ? tryout.passingGradeConfig?.score : null;
+  
+  // Build passing grade list from passingGradeConfig per jenisTest
+  const passingGradeItems: { name: string; value: number }[] = [];
+  if (tryout.passingGradeConfig && tryout.jenisTests) {
+    tryout.jenisTests.forEach((jt: any) => {
+      const pgConf = tryout.passingGradeConfig[jt.id];
+      if (pgConf?.enabled && pgConf?.showToParticipant) {
+        passingGradeItems.push({ name: jt.name, value: pgConf.value || 0 });
+      }
+    });
+  }
 
   return (
     <AppShell>
@@ -252,11 +262,11 @@ export default function DaftarPaketSoalPage() {
                         }
                         return null;
                       })()}
-                      {passingGrade && (
-                        <span className="text-[9px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded uppercase tracking-wider">
-                          PG: {passingGrade}
+                      {passingGradeItems.length > 0 && passingGradeItems.map((pg, i) => (
+                        <span key={i} className="text-[9px] font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded uppercase tracking-wider inline-flex items-center gap-1">
+                          <Target className="w-2.5 h-2.5" /> PG {pg.name}: {pg.value}
                         </span>
-                      )}
+                      ))}
                     </div>
 
                     {(() => {
