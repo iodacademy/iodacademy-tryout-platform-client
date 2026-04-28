@@ -69,6 +69,10 @@ export async function createMayarCheckout(params: {
       description: pkgData.name || 'Paket Tryout',
     }],
     extraData: {
+      // Mayar standard fields (guaranteed to be returned in webhook)
+      noCustomer: orderId,       // kita pakai ini sebagai orderId
+      idProd: params.packageId,  // kita pakai ini sebagai packageId
+      // Custom fields (may or may not be returned by Mayar)
       project: 'tryoutin',
       uid: params.uid,
       packageId: params.packageId,
