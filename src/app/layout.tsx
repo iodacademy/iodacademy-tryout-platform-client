@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { GoogleTagManager } from '@next/third-parties/google';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="id" suppressHydrationWarning>
+      <GoogleTagManager gtmId="GTM-NR8V3QTD" />
       <body suppressHydrationWarning>
         {children}
       </body>
