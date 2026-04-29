@@ -65,6 +65,8 @@ export function generateOrderId(uid: string, gateway: PaymentGateway): string {
 export async function savePendingTransaction(params: {
   orderId: string;
   uid: string;
+  userName?: string;
+  userEmail?: string;
   packageId: string;
   packageName: string;
   amount: number;
@@ -80,6 +82,9 @@ export async function savePendingTransaction(params: {
   await adminDb.collection('transactions').doc(params.orderId).set({
     orderId: params.orderId,
     uid: params.uid,
+    // Buyer identity — stored at creation so admin can see without extra lookups
+    userName: params.userName || '',
+    userEmail: params.userEmail || '',
     packageId: params.packageId,
     packageName: params.packageName,
     amount: params.amount,

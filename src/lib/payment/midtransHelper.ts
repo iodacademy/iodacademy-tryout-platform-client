@@ -77,6 +77,8 @@ export async function createMidtransCheckout(params: {
   await savePendingTransaction({
     orderId,
     uid: params.uid,
+    userName: params.userName,
+    userEmail: params.userEmail,
     packageId: params.packageId,
     packageName: pkgData.name,
     amount: price,
