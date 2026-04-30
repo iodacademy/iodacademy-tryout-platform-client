@@ -221,6 +221,8 @@ export default function DaftarPaketSoalPage() {
             const attemptCount = paketStats.attempts[paket.id] || 0;
             const isFinished = attemptCount >= maxAttempts;
             const bestSessionId = paketStats.bestSessionIds[paket.id] || activeData.bestSessionId;
+            // ID singkat untuk referensi laporan ke admin (6 karakter pertama dari Firestore ID)
+            const shortId = paket.id.substring(0, 6).toUpperCase();
 
             const destUrl = isFinished 
               ? `/tryout-saya/${tryout.id}/result?sessionId=${bestSessionId}` 
@@ -229,17 +231,22 @@ export default function DaftarPaketSoalPage() {
             return (
               <div
                 key={paket.id}
-                onClick={() => router.push(destUrl)}
-                className="group bg-white px-5 py-4 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer"
+                className="group bg-white px-5 py-4 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0 group-hover:bg-blue-100 group-hover:text-blue-700 transition-colors">
                     <Layers className="w-6 h-6" />
                   </div>
                   <div className="min-w-0 flex flex-col justify-center">
-                    <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors truncate mb-1.5">
-                      {paket.name ? paket.name.replace(/Paket/gi, 'Tryout') : `Tryout ${idx + 1}`}
-                    </h3>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
+                        {paket.name ? paket.name.replace(/Paket/gi, 'Tryout') : `Tryout ${idx + 1}`}
+                      </h3>
+                      {/* ID Singkat untuk pelaporan ke admin */}
+                      <span className="shrink-0 text-[8px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded tracking-wider border border-slate-200">
+                        #{shortId}
+                      </span>
+                    </div>
                     
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">
@@ -308,15 +315,15 @@ export default function DaftarPaketSoalPage() {
                 <div className="shrink-0 mt-2 md:mt-0 ml-16 md:ml-0 flex justify-end">
                   {isFinished ? (
                     <button 
-                      onClick={(e) => { e.stopPropagation(); router.push(destUrl); }}
+                      onClick={() => router.push(destUrl)}
                       className="px-5 py-2 bg-slate-100 group-hover:bg-blue-50 group-hover:text-blue-700 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
                     >
                       <CheckCircle2 className="w-4 h-4" /> Hasil
                     </button>
                   ) : (
                     <button 
-                      onClick={(e) => { e.stopPropagation(); router.push(destUrl); }}
-                      className="px-5 py-2 bg-slate-100 group-hover:bg-blue-700 text-slate-700 group-hover:text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
+                      onClick={() => router.push(destUrl)}
+                      className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm shadow-blue-700/20"
                     >
                       {attemptCount > 0 ? <RotateCcw className="w-4 h-4" /> : <BookOpen className="w-4 h-4" />}
                       <span className="hidden sm:inline">{attemptCount > 0 ? 'Kerjakan Ulang' : 'Mulai Kerjakan'}</span>

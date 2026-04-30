@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { GraduationCap, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { AlertCircle, Loader2 } from 'lucide-react';
 import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { loginWithGoogle } from '@/lib/firebase/authService';
+import { loginWithGoogle, handleRedirectResult } from '@/lib/firebase/authService';
 import Logo from '@/components/ui/Logo';
 import { showLoading, stopLoading, showError as showSwalError } from '@/lib/swal';
 
@@ -14,6 +14,40 @@ interface LoginScreenProps {
 export default function LoginScreen({ onLogin }: LoginScreenProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [checkingRedirect, setCheckingRedirect] = useState(true);
+
+  // Cek apakah ada hasil redirect dari Google (khusus iPhone/iPad/Safari)
+  // Ini dipanggil otomatis setelah user kembali dari halaman Google
+  useEffect(() => {
+    const checkRedirect = async () => {
+      try {
+        const db = getFirestoreClient();
+        if (!db) { 
+          setCheckingRedirect(false); 
+          return; 
+        }
+        const result = await handleRedirectResult();
+        if (result) {
+          // Redirect login berhasil! Langsung masuk
+          onLogin({
+            uid: result.uid || '',
+            name: result.name || 'Peserta',
+            email: result.email,
+          });
+        }
+      } catch (err: any) {
+        console.error('Redirect result error:', err);
+        // Jangan tampilkan error jika hanya "tidak ada redirect" — itu normal
+        if (err.code && err.code !== 'auth/no-auth-event') {
+          setError('Gagal menyelesaikan login: ' + (err.message || 'Coba lagi.'));
+        }
+      } finally {
+        setCheckingRedirect(false);
+      }
+    };
+
+    checkRedirect();
+  }, [onLogin]);
 
   const handleGoogleLogin = async () => {
     setLoading(true);
@@ -25,6 +59,14 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
       }
 
       const result = await loginWithGoogle();
+      
+      // Jika null, artinya sedang dalam proses redirect (iOS/Safari)
+      // Halaman akan otomatis diarahkan ke Google, tidak perlu aksi lebih lanjut
+      if (result === null) {
+        // Loading tetap aktif karena halaman akan di-redirect
+        return;
+      }
+
       if (result) {
         onLogin({
           uid: result.uid || '',
@@ -35,12 +77,21 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
     } catch (err: any) {
       console.error(err);
       showSwalError('Gagal Masuk', err.message);
-    } finally {
       setLoading(false);
     }
   };
 
-
+  // Tampilkan loading spinner saat mengecek hasil redirect dari Google
+  if (checkingRedirect) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+        <div className="text-center">
+          <Loader2 className="w-10 h-10 text-blue-700 animate-spin mx-auto mb-4" />
+          <p className="text-sm text-slate-500 font-medium">Memverifikasi akun...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
@@ -65,7 +116,10 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
           className="w-full py-4 rounded-2xl bg-blue-700 text-white font-bold text-sm hover:bg-blue-800 transition-all shadow-lg shadow-blue-700/20 disabled:opacity-70 flex items-center justify-center gap-3"
         >
           {loading ? (
-            <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+            <>
+              <div className="w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <span>Menghubungkan ke Google...</span>
+            </>
           ) : (
             <>
               <img src="https://www.google.com/favicon.ico" className="w-5 h-5 bg-white rounded-full p-0.5" alt="Google" />
@@ -82,4 +136,4 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
       </div>
     </div>
   );
-}
+}

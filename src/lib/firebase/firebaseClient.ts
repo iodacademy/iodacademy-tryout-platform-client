@@ -1,8 +1,22 @@
 'use client';
 
 import { getApp, getApps, initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, browserLocalPersistence, getAuth, setPersistence } from 'firebase/auth';
+import { GoogleAuthProvider, browserLocalPersistence, getAuth, getRedirectResult, setPersistence, signInWithRedirect } from 'firebase/auth';
 import { collection, getDocs, getFirestore, limit, query, where } from 'firebase/firestore';
+
+/**
+ * Mendeteksi apakah perangkat adalah iOS (iPhone/iPad) atau browser Safari.
+ * Safari di iOS TIDAK mendukung signInWithPopup → harus pakai signInWithRedirect.
+ */
+export const isIOSOrSafari = (): boolean => {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isSafari = /^((?!chrome|android).)*safari/i.test(ua);
+  return isIOS || isSafari;
+};
+
+export { getRedirectResult, signInWithRedirect };
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY ?? '',
@@ -78,7 +92,10 @@ export const getGoogleSSOClient = async () => {
     await setPersistence(auth, browserLocalPersistence);
   }
 
-  return { auth, provider };
+  // Apakah perangkat ini perlu pakai redirect (bukan popup)?
+  const useRedirect = isIOSOrSafari();
+
+  return { auth, provider, useRedirect };
 };
 
 export const isEmailRegisteredInFirestore = async (email: string) => {

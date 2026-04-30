@@ -243,9 +243,14 @@ export default function TryoutIntroPage() {
   }
 
   const activePaket = availablePakets.find(p => p.id === selectedPaketId);
+  // ID singkat 6 karakter untuk referensi pelaporan ke admin
+  const shortPaketId = activePaket ? activePaket.id.substring(0, 6).toUpperCase() : '';
   const displayTryout = {
     ...tryout,
-    name: activePaket ? `${tryout.name} - ${(activePaket.name || '').replace(/Paket/gi, 'Tryout')}` : tryout.name,
+    name: activePaket 
+      ? `${tryout.name} — ${(activePaket.name || '').replace(/Paket/gi, 'Tryout')}` 
+      : tryout.name,
+    shortPaketId,
     jenisTests: activePaket?.jenisTests || tryout.jenisTests,
     scoringConfig: activePaket?.scoringConfig || tryout.scoringConfig,
     totalQuestions: activePaket?.totalQuestions || tryout.totalQuestions,

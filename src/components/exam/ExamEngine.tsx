@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Flag,
   Maximize2,
+  ShieldAlert,
 } from 'lucide-react';
 import type { DemoUser } from '@/data/dummy';
 import { useExamStore } from '@/store/examStore';
@@ -19,14 +20,18 @@ import Image from 'next/image';
 
 import Swal from 'sweetalert2';
 import { saveTryoutProgress } from '@/lib/firebase/userService';
+import { isIOSOrSafari } from '@/lib/firebase/firebaseClient';
 
 interface ExamEngineProps {
-  uid: string; // Tambahkan uid
+  uid: string;
   tryout: any;
   user: DemoUser;
   onSubmit: () => void;
   onExit: () => void;
 }
+
+// Batas pelanggaran fullscreen sebelum auto-submit
+const MAX_FULLSCREEN_VIOLATIONS = 2;
 
 export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: ExamEngineProps) {
   const {
@@ -36,7 +41,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
     flagged,
     timeLeft,
     phase,
-    sessionId, // Ambil sessionId dari store
+    sessionId,
     currentSubtestId,
     currentQuestionIndex,
     selectAnswer,
@@ -55,31 +60,71 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
   const totalAnsweredAll = Object.keys(answers).length;
   const [showFullscreenWarning, setShowFullscreenWarning] = useState(false);
 
-  // Monitor Fullscreen (Kiosk Mode)
+  // Violation counter — setiap kali keluar fullscreen dihitung
+  const [violationCount, setViolationCount] = useState(0);
+  const violationCountRef = useRef(0); // Ref untuk akses di dalam event listener
+
+  // Deteksi iOS — iPhone tidak mendukung Fullscreen API sama sekali
+  const isIOS = typeof window !== 'undefined' ? isIOSOrSafari() : false;
+
+  // Monitor Fullscreen (Kiosk Mode) — Hanya untuk NON-iOS
   useEffect(() => {
+    if (isIOS) {
+      // iOS tidak support Fullscreen API, langsung set false agar tidak ada overlay
+      setShowFullscreenWarning(false);
+      return;
+    }
+
     const handleFullscreenChange = () => {
       if (!document.fullscreenElement) {
+        // Peserta keluar dari fullscreen
+        const newCount = violationCountRef.current + 1;
+        violationCountRef.current = newCount;
+        setViolationCount(newCount);
         setShowFullscreenWarning(true);
+
+        // Jika sudah melebihi batas pelanggaran, langsung auto-submit
+        if (newCount > MAX_FULLSCREEN_VIOLATIONS) {
+          Swal.fire({
+            title: '⚠️ Ujian Dihentikan Otomatis',
+            html: `
+              <p style="font-size: 14px; color: #475569; margin-bottom: 12px;">
+                Kamu telah keluar dari mode layar penuh sebanyak <b>${newCount} kali</b>.
+              </p>
+              <p style="font-size: 14px; color: #ef4444; font-weight: bold;">
+                Ujian akan disubmit otomatis sekarang karena melebihi batas pelanggaran.
+              </p>
+            `,
+            icon: 'error',
+            confirmButtonText: 'OK, Submit Sekarang',
+            confirmButtonColor: '#ef4444',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+          }).then(() => {
+            if (document.fullscreenElement) {
+              document.exitFullscreen().catch(() => {});
+            }
+            onSubmit();
+          });
+        }
       } else {
         setShowFullscreenWarning(false);
       }
     };
 
-    // Initial check (force fullscreen on mount)
+    // Cek awal — jika tidak dalam fullscreen, tampilkan warning
     if (!document.fullscreenElement) {
       setShowFullscreenWarning(true);
     }
 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
+  }, [isIOS, onSubmit]);
 
   const enterFullscreen = () => {
     const element = document.documentElement;
     if (element.requestFullscreen) {
-      element.requestFullscreen().catch(() => {
-        // Handle rejection if necessary
-      });
+      element.requestFullscreen().catch(() => {});
     }
   };
 
@@ -194,9 +239,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
   useEffect(() => {
     if (phase !== 'exam' || !sessionId || !uid) return;
 
-    // Jalankan auto-save setiap 30 detik (tapi jangan di detik 0)
     if (timeLeft > 0 && timeLeft % 30 === 0) {
-      // Hitung waktu yang sudah digunakan
       const durationSeconds = tryout?.durationMinutes * 60 || 0;
       const timeUsedSeconds = Math.max(0, durationSeconds - timeLeft);
       
@@ -288,7 +331,8 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
               </p>
             </div>
             <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 md:p-10 shadow-sm">
-              <p className="text-base sm:text-lg md:text-xl text-slate-900 leading-relaxed font-semibold mb-5 sm:mb-6 whitespace-pre-line tracking-tight">{question.text}</p>
+              {/* Masalah 5: Ganti font-semibold → font-normal agar teks soal tidak semua bold */}
+              <p className="text-base sm:text-lg md:text-xl text-slate-900 leading-relaxed font-normal mb-5 sm:mb-6 whitespace-pre-line tracking-tight">{question.text}</p>
               
               {question.images && question.images.length > 0 && (
                 <div className="mb-6 space-y-4 flex flex-col items-center">
@@ -448,16 +492,36 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
         />
       </div>
 
-      {/* Fullscreen Warning Overlay (Kiosk Mode) */}
-      {showFullscreenWarning && (
+      {/* ================================================================== */}
+      {/* Fullscreen Warning Overlay (Kiosk Mode)                             */}
+      {/* Hanya tampil di NON-iOS (iPhone tidak support Fullscreen API)       */}
+      {/* ================================================================== */}
+      {!isIOS && showFullscreenWarning && (
         <div className="fixed inset-0 z-[9999] bg-slate-900 flex flex-col items-center justify-center p-4 text-center animate-in fade-in duration-500">
           <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full bg-red-500/20 flex items-center justify-center mb-3 sm:mb-6 animate-pulse">
             <Maximize2 className="w-6 h-6 sm:w-10 sm:h-10 text-red-500" />
           </div>
           <h2 className="text-lg sm:text-2xl font-black text-white mb-1.5 sm:mb-2 tracking-tight uppercase">Mode Ujian Aktif</h2>
-          <p className="text-slate-400 max-w-[240px] sm:max-w-md mb-5 sm:mb-8 text-[10px] sm:text-sm leading-relaxed">
+          <p className="text-slate-400 max-w-[240px] sm:max-w-md mb-3 sm:mb-5 text-[10px] sm:text-sm leading-relaxed">
             Demi integritas ujian, Anda wajib tetap berada dalam mode <span className="text-white font-bold">Layar Penuh</span>. 
           </p>
+
+          {/* Tampilkan peringatan jika sudah pernah melanggar */}
+          {violationCount > 0 && (
+            <div className={`flex items-center gap-2 px-4 py-2 rounded-xl mb-4 sm:mb-6 text-xs sm:text-sm font-bold ${
+              violationCount >= MAX_FULLSCREEN_VIOLATIONS 
+                ? 'bg-red-500/30 text-red-300' 
+                : 'bg-amber-500/20 text-amber-300'
+            }`}>
+              <ShieldAlert className="w-4 h-4" />
+              Peringatan {violationCount}/{MAX_FULLSCREEN_VIOLATIONS} — {
+                violationCount >= MAX_FULLSCREEN_VIOLATIONS 
+                  ? 'Ujian akan auto-submit jika keluar lagi!' 
+                  : `${MAX_FULLSCREEN_VIOLATIONS - violationCount} peringatan tersisa sebelum auto-submit`
+              }
+            </div>
+          )}
+
           <button
             onClick={enterFullscreen}
             className="px-5 py-3 sm:px-8 sm:py-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-lg sm:rounded-2xl shadow-xl shadow-blue-600/30 transition-all active:scale-95 flex items-center gap-2 sm:gap-3 uppercase tracking-widest text-[9px] sm:text-sm"

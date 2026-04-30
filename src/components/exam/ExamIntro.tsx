@@ -72,6 +72,14 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
                 <p className="text-blue-200 text-sm mt-1">{tryout.categoryName}</p>
               )}
               
+              {/* ID Paket untuk referensi laporan ke admin */}
+              {tryout.shortPaketId && (
+                <div className="mt-2 inline-flex items-center gap-1.5 bg-white/10 border border-white/20 rounded-lg px-2.5 py-1">
+                  <span className="text-[10px] font-bold text-blue-200 uppercase tracking-widest">ID Soal:</span>
+                  <span className="text-sm font-mono font-black text-white tracking-widest">#{tryout.shortPaketId}</span>
+                </div>
+              )}
+              
               {/* Attempt indicator */}
               <div className="flex items-center gap-3 mt-4">
                 <div className="flex gap-1.5">
@@ -145,6 +153,22 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
                         <span>•</span> Ini adalah percobaan ke-{nextAttemptNumber}. Skor terbaik dari semua percobaan yang tersimpan.
                       </li>
                     )}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Peringatan Sistem Fullscreen */}
+            <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-red-900 mb-2">⚠️ Perhatian: Mode Layar Penuh Wajib</p>
+                  <ul className="text-sm text-red-800 space-y-1.5">
+                    <li className="flex gap-2"><span>•</span> Ujian <b>wajib dikerjakan dalam mode Layar Penuh</b> (Fullscreen) demi menjaga integritas.</li>
+                    <li className="flex gap-2"><span>•</span> Jika kamu keluar dari mode Layar Penuh, sistem akan mencatat sebagai <b>pelanggaran</b>.</li>
+                    <li className="flex gap-2 font-bold text-red-900"><span>•</span> Setelah <b>2 kali pelanggaran</b>, ujian akan <b>disubmit otomatis</b> dengan jawaban yang sudah kamu isi.</li>
+                    <li className="flex gap-2"><span>•</span> Jika ada kendala teknis, segera hubungi pengawas.</li>
                   </ul>
                 </div>
               </div>
