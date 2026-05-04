@@ -2,7 +2,7 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
-import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, RotateCcw, Trophy, Target, BookOpen } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, RotateCcw, Trophy, Target, BookOpen, FileSearch } from 'lucide-react';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
@@ -222,28 +222,39 @@ function ResultContent() {
               </div>
             </div>
 
-            <div className="flex gap-2 sm:gap-3">
-              <button
-                onClick={() => { resetExam(); router.push(`/tryout-saya/${params.tryoutId}`); }}
-                className="flex-1 py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl border border-slate-200 text-slate-600 font-bold text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-slate-50 transition active:scale-95"
+            <div className="flex flex-col gap-2 sm:gap-3">
+              {/* Tombol Lihat Pembahasan */}
+              <Link
+                href={`/tryout-saya/${params.tryoutId}/review?sessionId=${sessionId}`}
+                className="w-full py-2.5 sm:py-3 rounded-xl sm:rounded-2xl border-2 border-blue-200 bg-blue-50 text-blue-700 font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-blue-100 transition flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
               >
-                Kembali
-              </button>
-              {canRetake ? (
-                <Link
-                  href={`/tryout-saya/${params.tryoutId}/intro${sessionData?.paketId ? `?paketId=${sessionData.paketId}` : ''}`}
-                  className="flex-[2] py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl bg-blue-700 text-white font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-blue-800 transition shadow-lg shadow-blue-700/20 flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
+                <FileSearch className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" />
+                Lihat Pembahasan
+              </Link>
+
+              <div className="flex gap-2 sm:gap-3">
+                <button
+                  onClick={() => { resetExam(); router.push(`/tryout-saya/${params.tryoutId}`); }}
+                  className="flex-1 py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl border border-slate-200 text-slate-600 font-bold text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-slate-50 transition active:scale-95"
                 >
-                  <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" /> Kerjakan Ulang
-                </Link>
-              ) : (
-                <Link
-                  href="/katalog-tryout"
-                  className="flex-[2] py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-slate-800 transition flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
-                >
-                  <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" /> Tryout Lainnya
-                </Link>
-              )}
+                  Kembali
+                </button>
+                {canRetake ? (
+                  <Link
+                    href={`/tryout-saya/${params.tryoutId}/intro${sessionData?.paketId ? `?paketId=${sessionData.paketId}` : ''}`}
+                    className="flex-[2] py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl bg-blue-700 text-white font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-blue-800 transition shadow-lg shadow-blue-700/20 flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
+                  >
+                    <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" /> Kerjakan Ulang
+                  </Link>
+                ) : (
+                  <Link
+                    href="/katalog-tryout"
+                    className="flex-[2] py-2.5 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl bg-slate-900 text-white font-black text-[10px] sm:text-xs md:text-sm uppercase tracking-widest hover:bg-slate-800 transition flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95"
+                  >
+                    <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4" /> Tryout Lainnya
+                  </Link>
+                )}
+              </div>
             </div>
           </div>
         </div>
