@@ -6,7 +6,7 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target, History, Trophy, FileSearch, ChevronDown, ChevronUp } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
 
 export default function DaftarPaketSoalPage() {
@@ -17,7 +17,11 @@ export default function DaftarPaketSoalPage() {
   const [tryout, setTryout] = useState<any>(null);
   const [activeData, setActiveData] = useState<any>(null);
   const [pakets, setPakets] = useState<any[]>([]);
-  const [paketStats, setPaketStats] = useState<{ attempts: Record<string, number>, bestSessionIds: Record<string, string> }>({ attempts: {}, bestSessionIds: {} });
+  const [paketStats, setPaketStats] = useState<{
+    attempts: Record<string, number>;
+    bestSessionIds: Record<string, string>;
+    allSessions: Record<string, { sessionId: string; totalScore: number; attemptNumber: number; finishedAt: any }[]>;
+  }>({ attempts: {}, bestSessionIds: {}, allSessions: {} });
 
   useEffect(() => {
     const auth = getAuthClient();
@@ -57,6 +61,7 @@ export default function DaftarPaketSoalPage() {
           const attemptsMap: Record<string, number> = {};
           const bestSessionsMap: Record<string, string> = {};
           const bestScoresMap: Record<string, number> = {};
+          const allSessionsMap: Record<string, { sessionId: string; totalScore: number; attemptNumber: number; finishedAt: any }[]> = {};
 
           sessionsSnap.forEach((docSnap: any) => {
             const s = docSnap.data();
@@ -64,7 +69,16 @@ export default function DaftarPaketSoalPage() {
               const status = s.status?.toLowerCase();
               if (status === 'finished' || status === 'scored') {
                 attemptsMap[s.paketId] = (attemptsMap[s.paketId] || 0) + 1;
-                
+
+                // Simpan semua sesi per paket
+                if (!allSessionsMap[s.paketId]) allSessionsMap[s.paketId] = [];
+                allSessionsMap[s.paketId].push({
+                  sessionId: s.sessionId,
+                  totalScore: s.totalScore || 0,
+                  attemptNumber: s.attemptNumber || 1,
+                  finishedAt: s.finishedAt,
+                });
+
                 const score = s.totalScore || 0;
                 if (score >= (bestScoresMap[s.paketId] || -1)) {
                   bestScoresMap[s.paketId] = score;
@@ -74,9 +88,15 @@ export default function DaftarPaketSoalPage() {
             }
           });
 
+          // Urutkan tiap paket: attempt terbaru di atas
+          Object.keys(allSessionsMap).forEach(pid => {
+            allSessionsMap[pid].sort((a, b) => b.attemptNumber - a.attemptNumber);
+          });
+
           setPaketStats({
             attempts: attemptsMap,
-            bestSessionIds: bestSessionsMap
+            bestSessionIds: bestSessionsMap,
+            allSessions: allSessionsMap,
           });
         }
       } catch (err) {
@@ -221,6 +241,7 @@ export default function DaftarPaketSoalPage() {
             const attemptCount = paketStats.attempts[paket.id] || 0;
             const isFinished = attemptCount >= maxAttempts;
             const bestSessionId = paketStats.bestSessionIds[paket.id] || activeData.bestSessionId;
+            const allSessions = paketStats.allSessions[paket.id] || [];
             // ID singkat untuk referensi laporan ke admin (6 karakter pertama dari Firestore ID)
             const shortId = paket.id.substring(0, 6).toUpperCase();
 
@@ -231,8 +252,11 @@ export default function DaftarPaketSoalPage() {
             return (
               <div
                 key={paket.id}
-                className="group bg-white px-5 py-4 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                className="bg-white rounded-2xl border border-slate-200 overflow-hidden hover:border-blue-300 hover:shadow-md transition-all group"
               >
+                {/* ── Baris utama kartu ── */}
+                <div className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                {/* Info kiri */}
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0 group-hover:bg-blue-100 group-hover:text-blue-700 transition-colors">
                     <Layers className="w-6 h-6" />
@@ -242,22 +266,20 @@ export default function DaftarPaketSoalPage() {
                       <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
                         {paket.name ? paket.name.replace(/Paket/gi, 'Tryout') : `Tryout ${idx + 1}`}
                       </h3>
-                      {/* ID Singkat untuk pelaporan ke admin */}
                       <span className="shrink-0 text-[8px] font-mono font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded tracking-wider border border-slate-200">
                         #{shortId}
                       </span>
                     </div>
-                    
+
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[9px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">
                         {attemptCount}/{maxAttempts} Attempt
                       </span>
                       {isFinished && (
-                         <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase tracking-wider flex items-center gap-1">
-                           <CheckCircle2 className="w-3 h-3" /> Selesai
-                         </span>
+                        <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase tracking-wider flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> Selesai
+                        </span>
                       )}
-                      
                       {(() => {
                         const pTotal = paket.totalQuestions ?? totalQuestions;
                         if (pTotal > 0) {
@@ -295,7 +317,6 @@ export default function DaftarPaketSoalPage() {
                           }
                         });
                       }
-                      
                       if (pSubtestList.length > 0) {
                         return (
                           <div className="flex flex-wrap items-center gap-1 mt-2">
@@ -312,16 +333,17 @@ export default function DaftarPaketSoalPage() {
                   </div>
                 </div>
 
+                {/* Tombol aksi kanan */}
                 <div className="shrink-0 mt-2 md:mt-0 ml-16 md:ml-0 flex justify-end">
                   {isFinished ? (
-                    <button 
+                    <button
                       onClick={() => router.push(destUrl)}
                       className="px-5 py-2 bg-slate-100 group-hover:bg-blue-50 group-hover:text-blue-700 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
                     >
-                      <CheckCircle2 className="w-4 h-4" /> Hasil
+                      <Trophy className="w-4 h-4" /> Hasil Terbaik
                     </button>
                   ) : (
-                    <button 
+                    <button
                       onClick={() => router.push(destUrl)}
                       className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm shadow-blue-700/20"
                     >
@@ -331,6 +353,59 @@ export default function DaftarPaketSoalPage() {
                     </button>
                   )}
                 </div>
+                </div>{/* end baris utama */}
+
+                {/* ── Riwayat Attempt ── */}
+                {allSessions.length > 0 && (
+                  <div className="border-t border-slate-100 px-5 py-3 bg-slate-50/70">
+                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                      <History className="w-3 h-3" /> Riwayat Pengerjaan
+                    </p>
+                    <div className="flex flex-col gap-1.5">
+                      {allSessions.map((sess) => {
+                        const isBest = sess.sessionId === bestSessionId;
+                        const date = sess.finishedAt?.toDate
+                          ? sess.finishedAt.toDate().toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                          : '—';
+                        return (
+                          <div
+                            key={sess.sessionId}
+                            className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-xs ${
+                              isBest
+                                ? 'bg-emerald-50 border-emerald-200'
+                                : 'bg-white border-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isBest && <Trophy className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+                              <span className={`font-bold ${isBest ? 'text-emerald-700' : 'text-slate-600'}`}>
+                                Attempt {sess.attemptNumber}
+                              </span>
+                              <span className="text-slate-400 truncate">{date}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className={`font-black text-sm ${isBest ? 'text-emerald-700' : 'text-slate-700'}`}>
+                                {sess.totalScore}
+                              </span>
+                              <button
+                                onClick={() => router.push(`/tryout-saya/${tryout.id}/result?sessionId=${sess.sessionId}`)}
+                                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-700 hover:border-blue-300 transition text-[10px] font-bold flex items-center gap-1"
+                              >
+                                <CheckCircle2 className="w-3 h-3" /> Hasil
+                              </button>
+                              <button
+                                onClick={() => router.push(`/tryout-saya/${tryout.id}/review?sessionId=${sess.sessionId}`)}
+                                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500 hover:text-blue-700 hover:border-blue-300 transition text-[10px] font-bold flex items-center gap-1"
+                              >
+                                <FileSearch className="w-3 h-3" /> Bahas
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
