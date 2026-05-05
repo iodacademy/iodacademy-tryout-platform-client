@@ -13,9 +13,13 @@ export default function LoginPageClient({ nextPath }: LoginPageClientProps) {
 
   return (
     <LoginScreen
+      nextPath={nextPath}
       onLogin={(user) => {
         setClientAuthSession(user.uid, user.email);
-        router.push(nextPath);
+        // Gunakan nextPath dari user jika ada (kasus iOS redirect yang menyimpan path sebelumnya)
+        // Fallback ke nextPath dari prop halaman
+        const destination = user.nextPath || nextPath;
+        router.push(destination);
       }}
     />
   );

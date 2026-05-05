@@ -28,10 +28,19 @@ export const setClientAuthSession = (uid: string, email: string) => {
     return;
   }
 
+  // localStorage sebagai primary store (selalu berfungsi di Safari)
   localStorage.setItem('isLoggedIn', 'true');
   localStorage.setItem('user_uid', uid);
   localStorage.setItem('user_email', email);
-  document.cookie = `${AUTH_SESSION_COOKIE_NAME}=${AUTH_SESSION_COOKIE_VALUE}; Path=/; Max-Age=${AUTH_SESSION_MAX_AGE_SECONDS}; SameSite=Lax`;
+
+  // Set cookie dengan SameSite=Lax (kompatibel mayoritas browser)
+  const cookieBase = `${AUTH_SESSION_COOKIE_NAME}=${AUTH_SESSION_COOKIE_VALUE}; Path=/; Max-Age=${AUTH_SESSION_MAX_AGE_SECONDS}`;
+  document.cookie = `${cookieBase}; SameSite=Lax`;
+
+  // Untuk HTTPS (production), tambahkan Secure flag agar Safari tidak drop cookie
+  if (window.location.protocol === 'https:') {
+    document.cookie = `${cookieBase}; SameSite=Lax; Secure`;
+  }
 };
 
 export const getSessionUser = () => {

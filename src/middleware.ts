@@ -10,8 +10,9 @@ const LEGACY_APP_PATH = '/app';
 
 // Halaman yang BOLEH diakses TANPA login
 const PUBLIC_PATHS = [
-  '/',           // Landing page / Beranda
-  '/login',      // Halaman login
+  '/',              // Landing page / Beranda
+  '/login',         // Halaman login
+  '/katalog-tryout', // Halaman katalog (bisa lihat produk tanpa login)
 ];
 
 // Prefix yang BOLEH diakses TANPA login

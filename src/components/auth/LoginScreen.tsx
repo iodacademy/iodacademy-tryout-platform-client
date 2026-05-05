@@ -7,17 +7,22 @@ import { loginWithGoogle, handleRedirectResult } from '@/lib/firebase/authServic
 import Logo from '@/components/ui/Logo';
 import { showLoading, stopLoading, showError as showSwalError } from '@/lib/swal';
 
+// Key untuk menyimpan nextPath di sessionStorage agar tidak hilang saat redirect iOS
+const REDIRECT_NEXT_KEY = 'login_redirect_next';
+
 interface LoginScreenProps {
-  onLogin: (user: { uid: string; name: string; email: string }) => void;
+  onLogin: (user: { uid: string; name: string; email: string; nextPath?: string }) => void;
+  // nextPath dioper dari luar agar bisa disimpan sebelum redirect iOS
+  nextPath?: string;
 }
 
-export default function LoginScreen({ onLogin }: LoginScreenProps) {
+export default function LoginScreen({ onLogin, nextPath = '/dashboard' }: LoginScreenProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [checkingRedirect, setCheckingRedirect] = useState(true);
 
-  // Cek apakah ada hasil redirect dari Google (khusus iPhone/iPad/Safari)
-  // Ini dipanggil otomatis setelah user kembali dari halaman Google
+  // Cek apakah ada hasil redirect dari Google (khusus iPhone/iPad/Safari).
+  // Dipanggil otomatis setelah user kembali dari halaman Google.
   useEffect(() => {
     const checkRedirect = async () => {
       try {
@@ -28,11 +33,19 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
         }
         const result = await handleRedirectResult();
         if (result) {
-          // Redirect login berhasil! Langsung masuk
+          // Ambil nextPath yang disimpan sebelum redirect — agar tidak hilang saat halaman di-reload
+          const savedNext = (typeof sessionStorage !== 'undefined'
+            ? sessionStorage.getItem(REDIRECT_NEXT_KEY)
+            : null) || nextPath;
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem(REDIRECT_NEXT_KEY);
+          }
+
           onLogin({
             uid: result.uid || '',
             name: result.name || 'Peserta',
             email: result.email,
+            nextPath: savedNext,
           });
         }
       } catch (err: any) {
@@ -47,7 +60,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
     };
 
     checkRedirect();
-  }, [onLogin]);
+  }, [onLogin, nextPath]);
 
   const handleGoogleLogin = async () => {
     setLoading(true);
@@ -60,10 +73,14 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
 
       const result = await loginWithGoogle();
       
-      // Jika null, artinya sedang dalam proses redirect (iOS/Safari)
-      // Halaman akan otomatis diarahkan ke Google, tidak perlu aksi lebih lanjut
+      // Jika null → sedang proses redirect (iOS/Safari).
+      // Simpan nextPath ke sessionStorage SEBELUM halaman berganti,
+      // supaya setelah kembali dari Google, tahu harus redirect ke mana.
       if (result === null) {
-        // Loading tetap aktif karena halaman akan di-redirect
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem(REDIRECT_NEXT_KEY, nextPath);
+        }
+        // Loading tetap aktif karena halaman akan di-redirect ke Google
         return;
       }
 
