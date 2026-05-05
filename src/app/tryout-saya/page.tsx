@@ -123,10 +123,14 @@ export default function TryoutSayaPage() {
           }
 
           try {
-            const tryouts = await Promise.all(snap.docs.map(async (d) => {
+            const tryouts = (await Promise.all(snap.docs.map(async (d) => {
               const data = d.data();
               const tSnap = await getDoc(doc(db, 'tryouts', data.tryoutId || d.id));
-              const tData = tSnap.exists() ? tSnap.data() : {};
+
+              // ✅ Skip tryout yang sudah dihapus admin dari database
+              if (!tSnap.exists()) return null;
+
+              const tData = tSnap.data();
 
               return {
                 id: data.tryoutId || d.id,
@@ -138,7 +142,7 @@ export default function TryoutSayaPage() {
                 bestScore: data.bestScore ?? null,
                 bestSessionId: data.bestSessionId || null,
               } as ActiveTryout;
-            }));
+            }))).filter(Boolean) as ActiveTryout[];
             setActiveTryouts(tryouts);
           } catch (err) {
             console.error('Gagal memuat detail tryout:', err);
