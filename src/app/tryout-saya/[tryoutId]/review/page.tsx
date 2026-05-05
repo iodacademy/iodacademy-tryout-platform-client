@@ -17,10 +17,30 @@ const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 type QuestionStatus = 'correct' | 'wrong' | 'unanswered';
 
+/**
+ * Soal bisa punya 2 format kunci jawaban:
+ * 1. Format Editor (manual): options[i].isCorrect = true
+ * 2. Format Import Excel:    question.correctIndex = 2  (index opsi benar)
+ * Fungsi ini mengembalikan index opsi yang BENAR, apapun formatnya.
+ */
+function getCorrectIndex(question: any): number {
+  // Format 1: cek isCorrect di setiap opsi
+  const fromIsCorrect = question.options?.findIndex((o: any) => o.isCorrect === true);
+  if (fromIsCorrect !== undefined && fromIsCorrect >= 0) return fromIsCorrect;
+
+  // Format 2: correctIndex di level soal (dari import Excel)
+  if (question.correctIndex !== undefined && question.correctIndex !== null && question.correctIndex >= 0) {
+    return question.correctIndex;
+  }
+
+  return -1; // tidak ditemukan
+}
+
 function getStatus(question: any, userAnswerIdx: number | undefined): QuestionStatus {
   if (userAnswerIdx === undefined || userAnswerIdx === null) return 'unanswered';
-  const pickedOption = question.options?.[userAnswerIdx];
-  return pickedOption?.isCorrect ? 'correct' : 'wrong';
+  const correctIdx = getCorrectIndex(question);
+  if (correctIdx < 0) return 'wrong'; // tidak ada kunci jawaban — anggap salah
+  return userAnswerIdx === correctIdx ? 'correct' : 'wrong';
 }
 
 const STATUS_CFG = {
@@ -35,7 +55,8 @@ function QuestionCard({ question, userAnswerIdx, index }: { question: any; userA
   const status = getStatus(question, userAnswerIdx);
   const cfg = STATUS_CFG[status];
   const StatusIcon = cfg.icon;
-  const correctIdx = question.options?.findIndex((o: any) => o.isCorrect);
+  // Ambil index jawaban benar dengan support dua format data
+  const correctIdx = getCorrectIndex(question);
   const hasExplanation = question.explanation || question.explanationMedia?.image || question.explanationMedia?.video || question.explanationMedia?.document;
 
   return (
@@ -72,7 +93,8 @@ function QuestionCard({ question, userAnswerIdx, index }: { question: any; userA
         <div className="space-y-2">
           {question.options?.map((opt: any, i: number) => {
             const isUserPick = userAnswerIdx === i;
-            const isCorrectOpt = opt.isCorrect;
+            // Sebuah opsi dianggap BENAR jika indexnya sama dengan correctIdx (handle 2 format)
+            const isCorrectOpt = i === correctIdx;
 
             let optStyle = 'bg-white border-slate-200 text-slate-700'; // default
             let labelStyle = 'bg-slate-100 text-slate-500';
