@@ -141,16 +141,16 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
+                <div className="min-w-0">
                   <p className="font-bold text-amber-900 mb-2">Petunjuk Pengerjaan</p>
-                  <ul className="text-sm text-amber-800 space-y-1.5">
-                    <li className="flex gap-2"><span>•</span> Timer berjalan per subtes — tidak bisa kembali ke subtes yang sudah habis waktunya</li>
-                    <li className="flex gap-2"><span>•</span> Tandai soal yang ragu-ragu untuk ditinjau ulang sebelum submit</li>
-                    <li className="flex gap-2"><span>•</span> Saat timer subtes habis, sistem otomatis pindah ke subtes berikutnya</li>
-                    <li className="flex gap-2"><span>•</span> Pastikan koneksi internet stabil selama pengerjaan</li>
+                  <ul className="text-sm text-amber-800 space-y-1.5 list-disc list-inside">
+                    <li>Timer berjalan per subtes — tidak bisa kembali ke subtes yang sudah habis waktunya</li>
+                    <li>Tandai soal yang ragu-ragu untuk ditinjau ulang sebelum submit</li>
+                    <li>Saat timer subtes habis, sistem otomatis pindah ke subtes berikutnya</li>
+                    <li>Pastikan koneksi internet stabil selama pengerjaan</li>
                     {isRetake && (
-                      <li className="flex gap-2 font-semibold text-amber-900">
-                        <span>•</span> Ini adalah percobaan ke-{nextAttemptNumber}. Skor terbaik dari semua percobaan yang tersimpan.
+                      <li className="font-semibold text-amber-900">
+                        Ini adalah percobaan ke-{nextAttemptNumber}. Skor terbaik dari semua percobaan yang tersimpan.
                       </li>
                     )}
                   </ul>
@@ -162,13 +162,13 @@ export default function ExamIntro({ tryout, user, onStart, onExit }: ExamIntroPr
             <div className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
               <div className="flex items-start gap-3">
                 <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
-                <div>
+                <div className="min-w-0">
                   <p className="font-bold text-red-900 mb-2">⚠️ Perhatian: Mode Layar Penuh Wajib</p>
-                  <ul className="text-sm text-red-800 space-y-1.5">
-                    <li className="flex gap-2"><span>•</span> Ujian <b>wajib dikerjakan dalam mode Layar Penuh</b> (Fullscreen) demi menjaga integritas.</li>
-                    <li className="flex gap-2"><span>•</span> Jika kamu keluar dari mode Layar Penuh, sistem akan mencatat sebagai <b>pelanggaran</b>.</li>
-                    <li className="flex gap-2 font-bold text-red-900"><span>•</span> Setelah <b>2 kali pelanggaran</b>, ujian akan <b>disubmit otomatis</b> dengan jawaban yang sudah kamu isi.</li>
-                    <li className="flex gap-2"><span>•</span> Jika ada kendala teknis, segera hubungi pengawas.</li>
+                  <ul className="text-sm text-red-800 space-y-1.5 list-disc list-inside">
+                    <li>Ujian <strong>wajib dikerjakan dalam mode Layar Penuh</strong> (Fullscreen) demi menjaga integritas.</li>
+                    <li>Jika kamu keluar dari mode Layar Penuh, sistem akan mencatat sebagai <strong>pelanggaran</strong>.</li>
+                    <li className="font-bold text-red-900">Setelah <strong>2 kali pelanggaran</strong>, ujian akan <strong>disubmit otomatis</strong> dengan jawaban yang sudah kamu isi.</li>
+                    <li>Jika ada kendala teknis, segera hubungi pengawas.</li>
                   </ul>
                 </div>
               </div>
