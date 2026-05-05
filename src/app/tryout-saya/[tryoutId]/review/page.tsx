@@ -8,70 +8,83 @@ import { doc, getDoc, getDocs, collection, query, orderBy } from 'firebase/fires
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import {
   CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight,
-  BookOpen, Image as ImageIcon, FileVideo, FileText, Trophy, AlertCircle
+  BookOpen, FileVideo, FileText, AlertCircle, Lock
 } from 'lucide-react';
-import Link from 'next/link';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 type QuestionStatus = 'correct' | 'wrong' | 'unanswered';
 
-/**
- * Soal bisa punya 2 format kunci jawaban:
- * 1. Format Editor (manual): options[i].isCorrect = true
- * 2. Format Import Excel:    question.correctIndex = 2  (index opsi benar)
- * Fungsi ini mengembalikan index opsi yang BENAR, apapun formatnya.
- */
 function getCorrectIndex(question: any): number {
-  // Format 1: cek isCorrect di setiap opsi
   const fromIsCorrect = question.options?.findIndex((o: any) => o.isCorrect === true);
   if (fromIsCorrect !== undefined && fromIsCorrect >= 0) return fromIsCorrect;
-
-  // Format 2: correctIndex di level soal (dari import Excel)
   if (question.correctIndex !== undefined && question.correctIndex !== null && question.correctIndex >= 0) {
     return question.correctIndex;
   }
-
-  return -1; // tidak ditemukan
+  return -1;
 }
 
-function getStatus(question: any, userAnswerIdx: number | undefined): QuestionStatus {
+function getStatus(question: any, userAnswerIdx: number | undefined, showAnswerKey: boolean): QuestionStatus {
+  if (!showAnswerKey) return 'unanswered';
   if (userAnswerIdx === undefined || userAnswerIdx === null) return 'unanswered';
   const correctIdx = getCorrectIndex(question);
-  if (correctIdx < 0) return 'wrong'; // tidak ada kunci jawaban — anggap salah
+  if (correctIdx < 0) return 'wrong';
   return userAnswerIdx === correctIdx ? 'correct' : 'wrong';
 }
 
 const STATUS_CFG = {
-  correct:    { label: 'Benar',         bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', icon: CheckCircle2,  dot: 'bg-emerald-500' },
-  wrong:      { label: 'Salah',         bg: 'bg-red-50 border-red-200',         text: 'text-red-700',     icon: XCircle,       dot: 'bg-red-500'     },
-  unanswered: { label: 'Tidak Dijawab', bg: 'bg-slate-50 border-slate-200',     text: 'text-slate-500',   icon: MinusCircle,   dot: 'bg-slate-400'   },
+  correct:    { label: 'Benar',         bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', icon: CheckCircle2 },
+  wrong:      { label: 'Salah',         bg: 'bg-red-50 border-red-200',         text: 'text-red-700',     icon: XCircle      },
+  unanswered: { label: 'Tidak Dijawab', bg: 'bg-slate-50 border-slate-200',     text: 'text-slate-500',   icon: MinusCircle  },
 };
 
 // ─── Komponen Soal ────────────────────────────────────────────────────────────
-function QuestionCard({ question, userAnswerIdx, index }: { question: any; userAnswerIdx: number | undefined; index: number }) {
+function QuestionCard({
+  question,
+  userAnswerIdx,
+  index,
+  showAnswerKey,
+  attemptNumber,
+  maxAttempts,
+}: {
+  question: any;
+  userAnswerIdx: number | undefined;
+  index: number;
+  showAnswerKey: boolean;
+  attemptNumber: number;
+  maxAttempts: number;
+}) {
   const [showExplanation, setShowExplanation] = useState(false);
-  const status = getStatus(question, userAnswerIdx);
-  const cfg = STATUS_CFG[status];
-  const StatusIcon = cfg.icon;
-  // Ambil index jawaban benar dengan support dua format data
   const correctIdx = getCorrectIndex(question);
-  const hasExplanation = question.explanation || question.explanationMedia?.image || question.explanationMedia?.video || question.explanationMedia?.document;
+  const status = getStatus(question, userAnswerIdx, showAnswerKey);
+  const cfg = STATUS_CFG[showAnswerKey ? status : 'unanswered'];
+  const StatusIcon = cfg.icon;
+  const hasExplanation = question.explanation || question.explanationMedia?.image ||
+    question.explanationMedia?.video || question.explanationMedia?.document;
+  const remainingAttempts = maxAttempts - attemptNumber;
 
   return (
-    <div id={`q-${question.id}`} className={`rounded-2xl border-2 ${cfg.bg} overflow-hidden`}>
-      {/* Card Header */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-white/50">
+    <div
+      id={`q-${question.id}`}
+      className={`rounded-2xl border-2 overflow-hidden ${showAnswerKey ? cfg.bg : 'bg-white border-slate-200'}`}
+    >
+      {/* Header kartu */}
+      <div className="flex items-center justify-between px-5 py-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
           <span className="text-xs font-black text-slate-500">Soal {index + 1}</span>
-          <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.text} border`}>
-            <StatusIcon className="w-3 h-3" />
-            {cfg.label}
-          </span>
+          {showAnswerKey ? (
+            <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.text} border`}>
+              <StatusIcon className="w-3 h-3" />
+              {cfg.label}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200">
+              <Lock className="w-3 h-3" /> Kunci Tersembunyi
+            </span>
+          )}
         </div>
-        {/* Skor opsi yang dipilih */}
-        {userAnswerIdx !== undefined && question.options?.[userAnswerIdx]?.score !== undefined && (
+        {showAnswerKey && userAnswerIdx !== undefined && question.options?.[userAnswerIdx]?.score !== undefined && (
           <span className={`text-xs font-black ${cfg.text}`}>
             +{question.options[userAnswerIdx].score} poin
           </span>
@@ -93,24 +106,26 @@ function QuestionCard({ question, userAnswerIdx, index }: { question: any; userA
         <div className="space-y-2">
           {question.options?.map((opt: any, i: number) => {
             const isUserPick = userAnswerIdx === i;
-            // Sebuah opsi dianggap BENAR jika indexnya sama dengan correctIdx (handle 2 format)
-            const isCorrectOpt = i === correctIdx;
+            const isCorrectOpt = showAnswerKey && i === correctIdx;
 
-            let optStyle = 'bg-white border-slate-200 text-slate-700'; // default
+            let optStyle = 'bg-white border-slate-200 text-slate-700';
             let labelStyle = 'bg-slate-100 text-slate-500';
 
-            if (isCorrectOpt && isUserPick) {
-              // Dipilih & benar
-              optStyle = 'bg-emerald-50 border-emerald-400 text-emerald-800';
-              labelStyle = 'bg-emerald-500 text-white';
-            } else if (isCorrectOpt && !isUserPick) {
-              // Jawaban benar (bukan pilihan siswa)
-              optStyle = 'bg-emerald-50/60 border-emerald-300 text-emerald-700';
-              labelStyle = 'bg-emerald-400 text-white';
-            } else if (isUserPick && !isCorrectOpt) {
-              // Dipilih tapi salah
-              optStyle = 'bg-red-50 border-red-400 text-red-800';
-              labelStyle = 'bg-red-500 text-white';
+            if (showAnswerKey) {
+              if (isCorrectOpt && isUserPick) {
+                optStyle = 'bg-emerald-50 border-emerald-400 text-emerald-800';
+                labelStyle = 'bg-emerald-500 text-white';
+              } else if (isCorrectOpt && !isUserPick) {
+                optStyle = 'bg-emerald-50/60 border-emerald-300 text-emerald-700';
+                labelStyle = 'bg-emerald-400 text-white';
+              } else if (isUserPick && !isCorrectOpt) {
+                optStyle = 'bg-red-50 border-red-400 text-red-800';
+                labelStyle = 'bg-red-500 text-white';
+              }
+            } else if (isUserPick) {
+              // Tanpa kunci: hanya tandai pilihan user dengan biru netral
+              optStyle = 'bg-blue-50 border-blue-300 text-blue-800';
+              labelStyle = 'bg-blue-500 text-white';
             }
 
             return (
@@ -125,32 +140,46 @@ function QuestionCard({ question, userAnswerIdx, index }: { question: any; userA
                   )}
                 </div>
                 <div className="shrink-0 flex items-center gap-1">
-                  {isUserPick && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-black/10 text-current">Pilihan kamu</span>}
-                  {isCorrectOpt && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
-                  {isUserPick && !isCorrectOpt && <XCircle className="w-4 h-4 text-red-500" />}
+                  {isUserPick && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-black/10 text-current">Pilihan kamu</span>
+                  )}
+                  {showAnswerKey && isCorrectOpt && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                  {showAnswerKey && isUserPick && !isCorrectOpt && <XCircle className="w-4 h-4 text-red-500" />}
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Ringkasan Jawaban */}
-        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1 border-t border-slate-200/60">
-          <span>
-            Jawaban kamu:{' '}
-            <strong className={status === 'correct' ? 'text-emerald-600' : status === 'wrong' ? 'text-red-600' : 'text-slate-400'}>
-              {userAnswerIdx !== undefined ? OPTION_LABELS[userAnswerIdx] : '—'}
-            </strong>
-          </span>
-          <span>
-            Jawaban benar:{' '}
-            <strong className="text-emerald-600">
-              {correctIdx !== undefined && correctIdx >= 0 ? OPTION_LABELS[correctIdx] : '—'}
-            </strong>
-          </span>
-        </div>
+        {/* Ringkasan jawaban ATAU banner kunci tersembunyi */}
+        {showAnswerKey ? (
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1 border-t border-slate-200/60">
+            <span>
+              Jawaban kamu:{' '}
+              <strong className={status === 'correct' ? 'text-emerald-600' : status === 'wrong' ? 'text-red-600' : 'text-slate-400'}>
+                {userAnswerIdx !== undefined ? OPTION_LABELS[userAnswerIdx] : '—'}
+              </strong>
+            </span>
+            <span>
+              Jawaban benar:{' '}
+              <strong className="text-emerald-600">
+                {correctIdx >= 0 ? OPTION_LABELS[correctIdx] : '—'}
+              </strong>
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+            <Lock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-800 leading-relaxed">
+              <strong>Kunci jawaban tersembunyi.</strong>{' '}
+              {remainingAttempts > 0
+                ? `Kamu masih punya ${remainingAttempts} percobaan lagi. Pelajari pembahasannya, lalu coba kerjakan ulang!`
+                : 'Kunci jawaban akan tampil setelah percobaan terakhir kamu.'}
+            </div>
+          </div>
+        )}
 
-        {/* Tombol Pembahasan */}
+        {/* Tombol Pembahasan — selalu tampil di semua attempt */}
         {hasExplanation && (
           <button
             onClick={() => setShowExplanation(v => !v)}
@@ -162,7 +191,6 @@ function QuestionCard({ question, userAnswerIdx, index }: { question: any; userA
           </button>
         )}
 
-        {/* Konten Pembahasan */}
         {showExplanation && hasExplanation && (
           <div className="mt-2 p-4 bg-blue-50 border border-blue-200 rounded-xl space-y-3">
             <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest">📖 Pembahasan</p>
@@ -217,7 +245,6 @@ function ReviewContent() {
 
     const fetchAll = async (uid: string) => {
       try {
-        // 1. Ambil sesi ujian
         const sessionSnap = await getDoc(doc(db, 'users', uid, 'tryoutSessions', sessionId));
         if (!sessionSnap.exists()) { setError('Data sesi ujian tidak ditemukan.'); setLoading(false); return; }
         const session = sessionSnap.data();
@@ -226,7 +253,6 @@ function ReviewContent() {
         const tryoutId = params.tryoutId;
         const paketId = session.paketId;
 
-        // 2. Ambil data tryout + soal secara paralel
         const [tryoutSnap, questionsSnap] = await Promise.all([
           getDoc(doc(db, 'tryouts', tryoutId)),
           getDocs(query(
@@ -259,6 +285,11 @@ function ReviewContent() {
     }
   }, [params.tryoutId, sessionId, router]);
 
+  // Kunci jawaban hanya tampil di attempt terakhir
+  const attemptNumber: number = sessionData?.attemptNumber ?? 1;
+  const maxAttempts: number = tryoutData?.maxAttempts ?? sessionData?.maxAttempts ?? 1;
+  const isLastAttempt = attemptNumber >= maxAttempts;
+
   // Subtes dari jenisTests
   const subtestList = useMemo(() => {
     const list: { id: string; name: string }[] = [];
@@ -273,25 +304,27 @@ function ReviewContent() {
     return list;
   }, [tryoutData]);
 
-  // Filter soal berdasarkan subtes aktif
+  // Filter soal
   const filteredQuestions = useMemo(() => {
     if (activeSubtestId === 'all') return questions;
     return questions.filter(q => q.subtestId === activeSubtestId || q.jenisTestId === activeSubtestId);
   }, [questions, activeSubtestId]);
 
-  // Hitung statistik
+  // Statistik — hanya valid jika kunci tampil (last attempt)
   const stats = useMemo(() => {
-    if (!sessionData?.answers) return { correct: 0, wrong: 0, unanswered: 0 };
+    if (!sessionData?.answers || !isLastAttempt) {
+      return { correct: 0, wrong: 0, unanswered: questions.length };
+    }
     let correct = 0, wrong = 0, unanswered = 0;
     questions.forEach(q => {
       const answerIdx = sessionData.answers[q.id];
-      const status = getStatus(q, answerIdx);
-      if (status === 'correct') correct++;
-      else if (status === 'wrong') wrong++;
+      const s = getStatus(q, answerIdx, true);
+      if (s === 'correct') correct++;
+      else if (s === 'wrong') wrong++;
       else unanswered++;
     });
     return { correct, wrong, unanswered };
-  }, [questions, sessionData]);
+  }, [questions, sessionData, isLastAttempt]);
 
   if (loading) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
@@ -331,24 +364,19 @@ function ReviewContent() {
             <p className="text-sm font-extrabold text-slate-900 truncate">{tryoutName}</p>
           </div>
 
-          {/* Mini stat */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full">
-              <CheckCircle2 className="w-3 h-3" /> {stats.correct}
-            </span>
-            <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-1 rounded-full">
-              <XCircle className="w-3 h-3" /> {stats.wrong}
-            </span>
-            <span className="hidden sm:flex items-center gap-1 text-xs font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-1 rounded-full">
-              <MinusCircle className="w-3 h-3" /> {stats.unanswered}
-            </span>
-            <span className="sm:hidden text-xs font-bold text-slate-600">
-              ✅{stats.correct} ❌{stats.wrong}
+          {/* Badge attempt */}
+          <div className="shrink-0">
+            <span className={`text-[10px] font-black px-2.5 py-1 rounded-full border ${
+              isLastAttempt
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                : 'bg-amber-50 border-amber-200 text-amber-700'
+            }`}>
+              Attempt {attemptNumber}/{maxAttempts}
             </span>
           </div>
         </div>
 
-        {/* Tab Subtes */}
+        {/* Subtes tabs */}
         {subtestList.length > 1 && (
           <div className="max-w-4xl mx-auto px-4 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
             <button
@@ -373,25 +401,43 @@ function ReviewContent() {
         )}
       </div>
 
-      {/* ── Ringkasan Statistik ── */}
-      <div className="max-w-4xl mx-auto px-4 pt-5 pb-2">
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: 'Benar',         value: stats.correct,    bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', icon: <CheckCircle2 className="w-4 h-4" /> },
-            { label: 'Salah',         value: stats.wrong,      bg: 'bg-red-50 border-red-200',         text: 'text-red-700',     icon: <XCircle className="w-4 h-4" /> },
-            { label: 'Tidak Dijawab', value: stats.unanswered, bg: 'bg-slate-50 border-slate-200',     text: 'text-slate-500',   icon: <MinusCircle className="w-4 h-4" /> },
-          ].map(s => (
-            <div key={s.label} className={`border rounded-2xl p-4 text-center ${s.bg}`}>
-              <div className={`flex justify-center mb-1 ${s.text}`}>{s.icon}</div>
-              <p className={`text-2xl font-black leading-none ${s.text}`}>{s.value}</p>
-              <p className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${s.text} opacity-70`}>{s.label}</p>
+      {/* ── Banner info kunci tersembunyi (jika bukan last attempt) ── */}
+      {!isLastAttempt && (
+        <div className="max-w-4xl mx-auto px-4 pt-4">
+          <div className="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+            <Lock className="w-5 h-5 text-amber-500 shrink-0" />
+            <div>
+              <p className="text-sm font-bold text-amber-800">Ini bukan percobaan terakhir kamu</p>
+              <p className="text-xs text-amber-700 mt-0.5">
+                Kunci jawaban dikunci agar kamu bisa belajar lebih dulu. Kunci akan terbuka di percobaan ke-{maxAttempts}.
+                Kamu masih punya <strong>{maxAttempts - attemptNumber} percobaan</strong> tersisa — manfaatkan pembahasannya!
+              </p>
             </div>
-          ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ── Ringkasan Statistik (hanya jika kunci tampil) ── */}
+      {isLastAttempt && (
+        <div className="max-w-4xl mx-auto px-4 pt-5 pb-2">
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { label: 'Benar',         value: stats.correct,    bg: 'bg-emerald-50 border-emerald-200', text: 'text-emerald-700', icon: <CheckCircle2 className="w-4 h-4" /> },
+              { label: 'Salah',         value: stats.wrong,      bg: 'bg-red-50 border-red-200',         text: 'text-red-700',     icon: <XCircle className="w-4 h-4" /> },
+              { label: 'Tidak Dijawab', value: stats.unanswered, bg: 'bg-slate-50 border-slate-200',     text: 'text-slate-500',   icon: <MinusCircle className="w-4 h-4" /> },
+            ].map(s => (
+              <div key={s.label} className={`border rounded-2xl p-4 text-center ${s.bg}`}>
+                <div className={`flex justify-center mb-1 ${s.text}`}>{s.icon}</div>
+                <p className={`text-2xl font-black leading-none ${s.text}`}>{s.value}</p>
+                <p className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${s.text} opacity-70`}>{s.label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ── Daftar Soal ── */}
-      <div className="max-w-4xl mx-auto px-4 py-4 space-y-4 pb-16">
+      <div className="max-w-4xl mx-auto px-4 py-4 space-y-4 pb-20">
         {filteredQuestions.length === 0 ? (
           <div className="text-center py-16 text-slate-400">
             <BookOpen className="w-12 h-12 mx-auto mb-3 text-slate-300" />
@@ -403,6 +449,9 @@ function ReviewContent() {
             question={q}
             userAnswerIdx={sessionData?.answers?.[q.id]}
             index={activeSubtestId === 'all' ? questions.indexOf(q) : idx}
+            showAnswerKey={isLastAttempt}
+            attemptNumber={attemptNumber}
+            maxAttempts={maxAttempts}
           />
         ))}
       </div>
