@@ -6,7 +6,7 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { getSessionUser } from '@/lib/auth/sessionClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target, History, Trophy, FileSearch, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target, History, Trophy, FileSearch, ChevronDown, ChevronUp, Lock } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
 
 export default function DaftarPaketSoalPage() {
@@ -239,14 +239,16 @@ export default function DaftarPaketSoalPage() {
         <div className="flex flex-col gap-3">
           {pakets.map((paket, idx) => {
             const attemptCount = paketStats.attempts[paket.id] || 0;
-            const isFinished = attemptCount >= maxAttempts;
+            const revealedPakets: Record<string, boolean> = activeData?.revealedPakets || {};
+            const isRevealedManually = revealedPakets[paket.id] === true;
+            // Paket dianggap selesai jika: sudah habis attempt ATAU sudah buka kunci manual
+            const isFinished = attemptCount >= maxAttempts || isRevealedManually;
             const bestSessionId = paketStats.bestSessionIds[paket.id] || activeData.bestSessionId;
             const allSessions = paketStats.allSessions[paket.id] || [];
-            // ID singkat untuk referensi laporan ke admin (6 karakter pertama dari Firestore ID)
             const shortId = paket.id.substring(0, 6).toUpperCase();
 
-            const destUrl = isFinished 
-              ? `/tryout-saya/${tryout.id}/result?sessionId=${bestSessionId}` 
+            const destUrl = isFinished
+              ? `/tryout-saya/${tryout.id}/result?sessionId=${bestSessionId}`
               : `/tryout-saya/${tryout.id}/intro?paketId=${paket.id}`;
 
             return (
@@ -334,14 +336,21 @@ export default function DaftarPaketSoalPage() {
                 </div>
 
                 {/* Tombol aksi kanan */}
-                <div className="shrink-0 mt-2 md:mt-0 ml-16 md:ml-0 flex justify-end">
+                <div className="shrink-0 mt-2 md:mt-0 ml-16 md:ml-0 flex flex-col items-end gap-1.5">
                   {isFinished ? (
-                    <button
-                      onClick={() => router.push(destUrl)}
-                      className="px-5 py-2 bg-slate-100 group-hover:bg-blue-50 group-hover:text-blue-700 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
-                    >
-                      <Trophy className="w-4 h-4" /> Hasil Terbaik
-                    </button>
+                    <div className="flex flex-col items-end gap-1">
+                      <button
+                        onClick={() => router.push(destUrl)}
+                        className="px-5 py-2 bg-slate-100 group-hover:bg-blue-50 group-hover:text-blue-700 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2"
+                      >
+                        <Trophy className="w-4 h-4" /> Hasil Terbaik
+                      </button>
+                      {isRevealedManually && !( attemptCount >= maxAttempts) && (
+                        <span className="text-[9px] text-red-500 font-bold flex items-center gap-1">
+                          <Lock className="w-2.5 h-2.5" /> Kunci dibuka — attempt hangus
+                        </span>
+                      )}
+                    </div>
                   ) : (
                     <button
                       onClick={() => router.push(destUrl)}
