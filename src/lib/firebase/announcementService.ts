@@ -1,5 +1,5 @@
 import { collection, query, where, getDocs, addDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { db } from './firebase';
+import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 
 const COLLECTION_NAME = 'announcements';
 const SUBMISSIONS_COLLECTION = 'announcement_submissions';
@@ -7,6 +7,9 @@ const SUBMISSIONS_COLLECTION = 'announcement_submissions';
 export const announcementService = {
   async getActiveAnnouncements(pathname: string) {
     try {
+      const db = getFirestoreClient();
+      if (!db) return [];
+
       const now = Timestamp.now();
       
       const q = query(
@@ -36,6 +39,9 @@ export const announcementService = {
 
   async submitFeedback(announcementId: string, userId: string, userEmail: string, answers: any) {
     try {
+      const db = getFirestoreClient();
+      if (!db) throw new Error("Firebase not initialized");
+
       await addDoc(collection(db, SUBMISSIONS_COLLECTION), {
         announcementId,
         userId,
