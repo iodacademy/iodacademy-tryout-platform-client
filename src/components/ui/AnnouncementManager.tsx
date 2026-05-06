@@ -92,7 +92,7 @@ function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: () => vo
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleFormChange = (fieldId: string, value: any) => {
-    setFormData(prev => ({ ...prev, [fieldId]: value }));
+    setFormData((prev: any) => ({ ...prev, [fieldId]: value }));
   };
 
   const handleSubmitFeedback = async (e: React.FormEvent) => {
