@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 interface RootLayoutProps {
   children: ReactNode;
 }
+import AnnouncementManager from '@/components/ui/AnnouncementManager';
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
       <GoogleTagManager gtmId="GTM-NR8V3QTD" />
       <body suppressHydrationWarning>
         {children}
+        <AnnouncementManager />
       </body>
     </html>
   );
