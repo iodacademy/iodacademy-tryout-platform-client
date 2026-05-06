@@ -234,7 +234,7 @@ function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: (force?:
     <div className={`bg-white shadow-2xl overflow-hidden relative ${className}`}>
       {popup.isDismissible && (
         <button 
-          onClick={onClose}
+          onClick={() => onClose()}
           className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 bg-slate-100 hover:bg-slate-200 p-1 rounded-full transition-colors z-10"
         >
           <X className="w-5 h-5" />
