@@ -48,9 +48,9 @@ export default function AnnouncementManager() {
     }
   };
 
-  const handleClose = (announcement: any) => {
-    if (!announcement.isDismissible && announcement.contentType === 'feedback') {
-      // Cannot be dismissed if it's a mandatory feedback form
+  const handleClose = (announcement: any, force = false) => {
+    if (!force && !announcement.isDismissible && announcement.contentType === 'feedback') {
+      // Cannot be dismissed manually if it's a mandatory feedback form
       return;
     }
 
@@ -87,7 +87,7 @@ export default function AnnouncementManager() {
   );
 }
 
-function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: () => void, user: any }) {
+function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: (force?: boolean) => void, user: any }) {
   const [formData, setFormData] = useState<any>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -115,14 +115,14 @@ function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: () => vo
         user?.email || 'anonymous',
         formData
       );
-      showSuccess("Terima kasih atas tanggapan Anda!");
+      await showSuccess("Terima kasih atas tanggapan Anda!");
       // Mark as closed and don't show again
       const closedDataStr = localStorage.getItem('closed_announcements');
       const closedData = closedDataStr ? JSON.parse(closedDataStr) : {};
       closedData[popup.id] = Date.now() + (365 * 24 * 60 * 60 * 1000); // 1 year
       localStorage.setItem('closed_announcements', JSON.stringify(closedData));
       
-      onClose(); // Hide it directly
+      onClose(true); // Force hide it directly
     } catch (error) {
       showError("Terjadi kesalahan saat mengirim tanggapan");
     } finally {
