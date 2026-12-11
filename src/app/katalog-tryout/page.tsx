@@ -6,7 +6,6 @@ import Link from 'next/link';
 import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { activateTryoutForUser, addMorePaketsToActiveTryout, getUserProfile } from '@/lib/firebase/userService';
 import { collection, doc, query, where, onSnapshot, getDocs, getDoc } from 'firebase/firestore';
 import { BookOpen, Gem, ShieldCheck, Zap, ShoppingBag, ArrowRight, Target } from 'lucide-react';
@@ -91,13 +90,8 @@ export default function TryoutMandiriPage() {
           setUid(user.uid);
           setupListeners(user.uid);
         } else {
-          const localUser = getSessionUser();
-          if (localUser?.uid) {
-            setUid(localUser.uid);
-            setupListeners(localUser.uid);
-          } else {
-            setupListeners();
-          }
+          setUid(null);
+          setupListeners();
         }
       });
       return () => {

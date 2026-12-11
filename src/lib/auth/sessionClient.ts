@@ -1,70 +1,137 @@
 'use client';
 
-import {
-  AUTH_SESSION_COOKIE_NAME,
-  AUTH_SESSION_COOKIE_VALUE,
-  AUTH_SESSION_MAX_AGE_SECONDS,
-} from '@/lib/auth/sessionConstants';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { getAuthClient } from '@/lib/firebase/firebaseClient';
+import { AUTH_SESSION_COOKIE_NAME } from '@/lib/auth/sessionConstants';
 
-const normalizeCookies = () =>
-  document.cookie
-    .split(';')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+const LEGACY_LOCAL_STORAGE_KEYS = ['isLoggedIn', 'user_uid', 'user_email'] as const;
 
-export const hasClientAuthSession = () => {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
-  const hasCookieSession = normalizeCookies().some((entry) => entry === `${AUTH_SESSION_COOKIE_NAME}=${AUTH_SESSION_COOKIE_VALUE}`);
-  const hasLocalSession = localStorage.getItem('isLoggedIn') === 'true';
-
-  return hasCookieSession || hasLocalSession;
-};
-
-export const setClientAuthSession = (uid: string, email: string) => {
+export function clearLegacyLocalSession() {
   if (typeof window === 'undefined') {
     return;
   }
 
-  // localStorage sebagai primary store (selalu berfungsi di Safari)
-  localStorage.setItem('isLoggedIn', 'true');
-  localStorage.setItem('user_uid', uid);
-  localStorage.setItem('user_email', email);
-
-  // Set cookie dengan SameSite=Lax (kompatibel mayoritas browser)
-  const cookieBase = `${AUTH_SESSION_COOKIE_NAME}=${AUTH_SESSION_COOKIE_VALUE}; Path=/; Max-Age=${AUTH_SESSION_MAX_AGE_SECONDS}`;
-  document.cookie = `${cookieBase}; SameSite=Lax`;
-
-  // Untuk HTTPS (production), tambahkan Secure flag agar Safari tidak drop cookie
-  if (window.location.protocol === 'https:') {
-    document.cookie = `${cookieBase}; SameSite=Lax; Secure`;
+  for (const key of LEGACY_LOCAL_STORAGE_KEYS) {
+    localStorage.removeItem(key);
   }
-};
+}
 
-export const getSessionUser = () => {
+/**
+ * Waits briefly for Firebase Auth to restore its current user on client load.
+ */
+export async function waitForFirebaseUser(): Promise<User | null> {
+  const auth = getAuthClient();
+  if (!auth) return null;
+
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        unsubscribe();
+        resolve(auth.currentUser ?? null);
+      }
+    }, 3000);
+
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeout);
+        unsubscribe();
+        resolve(user);
+      }
+    });
+  });
+}
+
+/**
+ * Retrieves a verified Firebase ID token from the active Firebase Auth user.
+ */
+export async function getClientIdToken(): Promise<string | null> {
+  const user = await waitForFirebaseUser();
+  if (!user) return null;
+  return user.getIdToken();
+}
+
+/**
+ * Exchanges the current Firebase ID token for a signed, HttpOnly server session cookie.
+ */
+export async function createServerAuthSession(explicitIdToken?: string): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  clearLegacyLocalSession();
+
+  const idToken = explicitIdToken || (await getClientIdToken());
+  if (!idToken) {
+    throw new Error('Pengguna belum terautentikasi di Firebase Auth.');
+  }
+
+  const res = await fetch('/api/auth/session', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ idToken }),
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || 'Gagal membuat sesi login terverifikasi.');
+  }
+}
+
+/**
+ * Checks whether the server holds a valid signed HttpOnly session cookie.
+ */
+export async function checkServerAuthSession(): Promise<{
+  authenticated: boolean;
+  uid?: string;
+  email?: string;
+}> {
   if (typeof window === 'undefined') {
-    return null;
+    return { authenticated: false };
   }
 
-  const uid = localStorage.getItem('user_uid');
-  const email = localStorage.getItem('user_email');
+  try {
+    const res = await fetch('/api/auth/session', {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
 
-  if (!uid || !email) {
-    return null;
+    if (!res.ok) {
+      return { authenticated: false };
+    }
+
+    return await res.json();
+  } catch {
+    return { authenticated: false };
   }
+}
 
-  return { uid, email };
-};
-
-export const clearClientAuthSession = () => {
+/**
+ * Clears both the server HttpOnly session cookie and any legacy localStorage/client cookie remnants.
+ */
+export async function clearServerAuthSession(): Promise<void> {
   if (typeof window === 'undefined') {
     return;
   }
 
-  localStorage.removeItem('isLoggedIn');
-  localStorage.removeItem('user_uid');
-  localStorage.removeItem('user_email');
+  clearLegacyLocalSession();
   document.cookie = `${AUTH_SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
-};
+
+  try {
+    await fetch('/api/auth/session', {
+      method: 'DELETE',
+      credentials: 'include',
+    });
+  } catch {
+    // Best-effort clear on server
+  }
+}

@@ -4,8 +4,8 @@ import { useState, useEffect } from 'react';
 import { Check, Gem, Star, Zap, Loader2, CreditCard, Clock } from 'lucide-react';
 import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
-import { getFirestoreClient, getAuthClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
+import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
+import { getClientIdToken, waitForFirebaseUser } from '@/lib/auth/sessionClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
 import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
@@ -43,17 +43,15 @@ export default function BeliKuotaPage() {
   }, []);
 
   const handleBuy = async (p: any) => {
-    const auth = getAuthClient();
-    const firebaseUser = auth?.currentUser;
-    const sessionUser = getSessionUser();
+    const firebaseUser = await waitForFirebaseUser();
+    const idToken = firebaseUser ? await getClientIdToken() : null;
 
-    const uid = firebaseUser?.uid || sessionUser?.uid;
-    const email = firebaseUser?.email || sessionUser?.email;
-
-    if (!uid) {
+    if (!firebaseUser || !idToken) {
       Swal.fire('Akses Ditolak', 'Sesi Anda telah habis. Silakan login kembali.', 'error');
       return;
     }
+
+    const email = firebaseUser.email || '';
 
     try {
       Swal.fire({
@@ -67,12 +65,15 @@ export default function BeliKuotaPage() {
 
       const res = await fetch('/api/payment/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        credentials: 'include',
         body: JSON.stringify({
           packageId: p.id,
-          uid: uid,
           userEmail: email,
-          userName: firebaseUser?.displayName || email?.split('@')[0] || 'Siswa'
+          userName: firebaseUser.displayName || email.split('@')[0] || 'Siswa'
         })
       });
 

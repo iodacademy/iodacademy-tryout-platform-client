@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, LayoutDashboard, LogIn, Package, Trophy } from 'lucide-react';
+import { BookOpen, LayoutDashboard, Package } from 'lucide-react';
 
 const navItems = [
   {
@@ -31,12 +30,6 @@ const navItems = [
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-
-  useEffect(() => {
-    setIsLoggedIn(localStorage.getItem('isLoggedIn') === 'true');
-  }, []);
-
   const items = [...navItems];
 
   return (

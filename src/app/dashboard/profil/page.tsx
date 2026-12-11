@@ -8,7 +8,6 @@ import { User, MapPin, Building2, Save, Loader2, ShieldCheck, CalendarDays, Gem,
 import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { updateUserProfile } from '@/lib/firebase/userService';
 import Swal from 'sweetalert2';
 
@@ -69,22 +68,12 @@ export default function ProfilPage() {
         if (user?.uid) {
           unsubscribe = setupListener(user.uid);
         } else {
-          const localUser = getSessionUser();
-          if (localUser?.uid) {
-            unsubscribe = setupListener(localUser.uid);
-          } else {
-            router.push('/login');
-          }
+          router.push('/login');
         }
       });
       return () => { unsubAuth(); unsubscribe?.(); };
     } else {
-      const localUser = getSessionUser();
-      if (localUser?.uid) {
-        unsubscribe = setupListener(localUser.uid);
-      } else {
-        router.push('/login');
-      }
+      router.push('/login');
       return () => unsubscribe?.();
     }
   }, [router]);

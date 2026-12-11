@@ -5,7 +5,6 @@ import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, getDocs, collection, query, orderBy, updateDoc } from 'firebase/firestore';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import {
   CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight,
   BookOpen, FileVideo, FileText, AlertCircle, Lock, Unlock, AlertTriangle
@@ -220,12 +219,11 @@ function ReviewContent() {
     if (auth) {
       const unsub = onAuthStateChanged(auth, user => {
         if (user) fetchAll(user.uid);
-        else { const local = getSessionUser(); if (local) fetchAll(local.uid); else router.push('/login'); }
+        else router.push('/login');
       });
       return () => unsub();
     } else {
-      const local = getSessionUser();
-      if (local) fetchAll(local.uid); else router.push('/login');
+      router.push('/login');
     }
   }, [params.tryoutId, sessionId, router]);
 

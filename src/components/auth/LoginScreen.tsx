@@ -11,7 +11,7 @@ import { showLoading, stopLoading, showError as showSwalError } from '@/lib/swal
 const REDIRECT_NEXT_KEY = 'login_redirect_next';
 
 interface LoginScreenProps {
-  onLogin: (user: { uid: string; name: string; email: string; nextPath?: string }) => void;
+  onLogin: (user: { uid: string; name: string; email: string; nextPath?: string }) => Promise<void> | void;
   // nextPath dioper dari luar agar bisa disimpan sebelum redirect iOS
   nextPath?: string;
 }
@@ -41,7 +41,7 @@ export default function LoginScreen({ onLogin, nextPath = '/dashboard' }: LoginS
             sessionStorage.removeItem(REDIRECT_NEXT_KEY);
           }
 
-          onLogin({
+          await onLogin({
             uid: result.uid || '',
             name: result.name || 'Peserta',
             email: result.email,
@@ -85,7 +85,7 @@ export default function LoginScreen({ onLogin, nextPath = '/dashboard' }: LoginS
       }
 
       if (result) {
-        onLogin({
+        await onLogin({
           uid: result.uid || '',
           name: result.name || 'Peserta',
           email: result.email,

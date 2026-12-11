@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut as firebaseSignOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { DUMMY_USER, type DemoUser } from '@/data/dummy';
-import { clearClientAuthSession } from '@/lib/auth/sessionClient';
+import { clearLegacyLocalSession, clearServerAuthSession } from '@/lib/auth/sessionClient';
 import { getAuthClient } from '@/lib/firebase/firebaseClient';
 import { getUserProfile, ensureUserProfileFromGoogle } from '@/lib/firebase/userService';
 import { showLoading, stopLoading, showConfirm } from '@/lib/swal';
@@ -142,7 +142,7 @@ const mapAuthToSidebarUser = (
   };
 };
 
-import { getSessionUser } from '@/lib/auth/sessionClient';
+// Unused local-session import slot removed; rely strictly on verified Firebase Auth state
 
 export default function AppShell({ children, user = DUMMY_USER }: AppShellProps) {
   const router = useRouter();
@@ -157,41 +157,10 @@ export default function AppShell({ children, user = DUMMY_USER }: AppShellProps)
       setSidebarUser(cachedUser);
     }
 
-    const fetchManualProfile = async (uid: string, email: string) => {
-      try {
-        const profile = await getUserProfile(uid);
-        if (!isMounted) return;
-        
-        const fallbackUser: DemoUser = {
-          nama: email.split('@')[0],
-          initials: email[0].toUpperCase(),
-          nik: email,
-          unit: 'Tidak Aktif',
-        };
-
-        if (profile) {
-          const mappedProfileUser = mapProfileToSidebarUser(
-            profile as any,
-            fallbackUser
-          );
-          setSidebarUser(mappedProfileUser);
-          writeCachedSidebarUser(mappedProfileUser);
-        } else {
-          setSidebarUser(fallbackUser);
-          writeCachedSidebarUser(fallbackUser);
-        }
-      } catch (err) {
-        console.error(err);
-      }
-    };
+    clearLegacyLocalSession();
 
     if (!auth) {
-      const localUser = getSessionUser();
-      if (localUser) {
-        fetchManualProfile(localUser.uid, localUser.email);
-      } else {
-        setSidebarUser(null);
-      }
+      setSidebarUser(null);
       return;
     }
 
@@ -199,13 +168,8 @@ export default function AppShell({ children, user = DUMMY_USER }: AppShellProps)
       if (!isMounted) return;
 
       if (!firebaseUser) {
-        const localUser = getSessionUser();
-        if (localUser) {
-          fetchManualProfile(localUser.uid, localUser.email);
-        } else {
-          setSidebarUser(null);
-          writeCachedSidebarUser(null);
-        }
+        setSidebarUser(null);
+        writeCachedSidebarUser(null);
         return;
       }
 
@@ -270,7 +234,7 @@ export default function AppShell({ children, user = DUMMY_USER }: AppShellProps)
                 if (auth) await firebaseSignOut(auth);
               } catch {
               } finally {
-                clearClientAuthSession();
+                await clearServerAuthSession();
                 writeCachedSidebarUser(null);
                 stopLoading();
                 window.location.href = '/';

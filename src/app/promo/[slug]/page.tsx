@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { doc, getDoc } from 'firebase/firestore';
 import DynamicLandingPage from '@/components/landing/DynamicLandingPage';
-import { hasClientAuthSession } from '@/lib/auth/sessionClient';
 
 export default function PromoPage({ params }: { params: { slug: string } }) {
   const router = useRouter();
