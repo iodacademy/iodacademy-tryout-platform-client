@@ -1,13 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import ExamEngine from '@/components/exam/ExamEngine';
-import { useExamStore, type ExamQuestion, type SubtestInfo } from '@/store/examStore';
-import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
+import { useExamStore } from '@/store/examStore';
+import { getAuthClient } from '@/lib/firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { startTryoutSession, finishTryoutSession } from '@/lib/firebase/userService';
 import Swal from 'sweetalert2';
 
 export default function TryoutExamPage() {
@@ -18,204 +16,86 @@ export default function TryoutExamPage() {
   const setPhase = useExamStore((state) => state.setPhase);
   const initializeExam = useExamStore((state) => state.initializeExam);
   const resetExam = useExamStore((state) => state.resetExam);
-  
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [examData, setExamData] = useState<{ tryout: any, user: any, uid: string } | null>(null);
+  const [examData, setExamData] = useState<{ tryout: any; user: any; uid: string } | null>(null);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     setPhase('exam');
-    
+
     const auth = getAuthClient();
-    const db = getFirestoreClient();
-    if (!db) {
-      setError("Sistem database tidak tersedia.");
-      setLoading(false);
+    if (!auth) {
+      router.push('/login');
       return;
     }
 
-    const setupExam = async (uid: string, email: string, displayName: string, photoURL?: string | null) => {
+    let isCancelled = false;
+    let hasInitialized = false;
+
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (isCancelled) return;
+
+      if (!firebaseUser) {
+        router.push('/login');
+        return;
+      }
+
+      if (hasInitialized) return;
+      hasInitialized = true;
+
       try {
-        const tryoutId = params.tryoutId;
-        
-        // 1. Cek kepemilikan paket (ActiveTryoutDoc)
-        const activeTryoutRef = doc(db, 'users', uid, 'activeTryouts', tryoutId);
-        const activeSnap = await getDoc(activeTryoutRef);
-        
-        if (!activeSnap.exists()) {
-          setError("Anda belum membeli atau mengaktifkan Tryout ini.");
-          setLoading(false);
-          return;
-        }
-
-        const activeData = activeSnap.data();
-        if (!activeData.assignedPakets || activeData.assignedPakets.length === 0) {
-          setError("Tidak ada paket soal yang ditugaskan untuk Anda.");
-          setLoading(false);
-          return;
-        }
-
-        const paketId = paketIdFromUrl || activeData.assignedPakets[0];
-        
-        // 2. Ambil Info Tryout
-        const tryoutRef = doc(db, 'tryouts', tryoutId);
-        const tryoutSnap = await getDoc(tryoutRef);
-        if (!tryoutSnap.exists()) {
-          setError("Data Tryout tidak ditemukan.");
-          setLoading(false);
-          return;
-        }
-        const tryoutInfo = { id: tryoutSnap.id, ...tryoutSnap.data() } as any;
-
-        const subtests: SubtestInfo[] = [];
-        if (tryoutInfo.jenisTests) {
-          tryoutInfo.jenisTests.forEach((jt: any) => {
-            if (jt.hasSubtests && jt.subtests) {
-              jt.subtests.forEach((st: any) => {
-                subtests.push({ id: st.id, name: st.name, duration: st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30 });
-              });
-            } else {
-              subtests.push({ id: jt.id, name: jt.name, duration: jt.durationMinutes || jt.duration || 30 });
-            }
-          });
-        }
-        
-        if (subtests.length === 0) {
-          setError("Tryout ini belum memiliki konfigurasi subtes.");
-          setLoading(false);
-          return;
-        }
-
-        // 3. Ambil Soal-Soal (Urutkan berdasarkan orderIndex)
-        const questionsRef = collection(db, 'tryouts', tryoutId, 'pakets', paketId, 'questions');
-        const qQuery = query(questionsRef, orderBy("orderIndex", "asc"));
-        let qSnap = await getDocs(qQuery);
-        
-        // Fallback 1: Jika paket kosong, coba ambil langsung dari tryouts/{id}/questions (legacy/manual)
-        if (qSnap.empty) {
-          const fallbackRef = collection(db, 'tryouts', tryoutId, 'questions');
-          const fallbackQuery = query(fallbackRef, orderBy("orderIndex", "asc"));
-          qSnap = await getDocs(fallbackQuery);
-        }
-        
-        // Fallback 2: Jika masih kosong, coba cari di paket lain mana pun yang ada di tryout ini
-        if (qSnap.empty) {
-          const allPaketsSnap = await getDocs(collection(db, 'tryouts', tryoutId, 'pakets'));
-          for (const pDoc of allPaketsSnap.docs) {
-            if (pDoc.id === paketId) continue;
-            const altQuery = query(
-              collection(db, 'tryouts', tryoutId, 'pakets', pDoc.id, 'questions'),
-              orderBy("orderIndex", "asc")
-            );
-            const altSnap = await getDocs(altQuery);
-            if (!altSnap.empty) {
-              qSnap = altSnap;
-              break;
-            }
-          }
-        }
-
-        if (qSnap.empty) {
-          setError(`Tidak ada soal ditemukan di paket [${paketId}] maupun folder utama tryout [${tryoutId}].`);
-          setLoading(false);
-          return;
-        }
-
-        const questions: ExamQuestion[] = qSnap.docs.map((d, i) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            text: data.text || data.question?.text || '',
-            images: data.images || data.question?.imageUrls || [],
-            hasImage: data.hasImage || (data.images && data.images.length > 0) || (data.question?.imageUrls && data.question.imageUrls.length > 0),
-            options: data.options || [],
-            scoringType: data.scoringType || tryoutInfo.scoringConfig?.[data.jenisTestId]?.scoringType || 'binary',
-            correctIndex: data.correctIndex !== undefined ? data.correctIndex : null,
-            weightedScores: data.weightedScores || null,
-            // PENTING: Jika subtestId null (untuk tes tanpa subtes spt TWK), gunakan jenisTestId
-            subtestId: data.subtestId || data.subtestTypeId || data.jenisTestId || '',
-            jenisTestId: data.jenisTestId || '',
-          };
-        }) as ExamQuestion[];
-
-        // 4. Start Session
-        const attemptNumber = (activeData.attemptCount || 0) + 1;
-        const sessionId = await startTryoutSession({
-          uid: uid,
-          tryoutId: tryoutId,
-          paketId: paketId,
-          sourceType: 'mandiri',
-          sourceId: tryoutId,
-          attemptNumber: attemptNumber,
+        const idToken = await firebaseUser.getIdToken();
+        const res = await fetch('/api/exam/start', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            tryoutId: params.tryoutId,
+            paketId: paketIdFromUrl || undefined,
+          }),
         });
 
-        // 5. Initialize Store
-        let totalDurationMinutes = tryoutInfo.scoringConfig?.duration || 0;
-        if (!totalDurationMinutes && tryoutInfo.jenisTests) {
-          tryoutInfo.jenisTests.forEach((jt: any) => {
-            if (jt.hasSubtests && jt.subtests) {
-              jt.subtests.forEach((st: any) => {
-                totalDurationMinutes += st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30;
-              });
-            } else {
-              totalDurationMinutes += jt.durationMinutes || jt.duration || 30;
-            }
-          });
+        const payload = await res.json();
+        if (isCancelled) return;
+
+        if (!res.ok) {
+          setError(payload?.error || 'Gagal memulai ujian.');
+          setLoading(false);
+          return;
         }
-        if (!totalDurationMinutes) totalDurationMinutes = 100;
-        const durationSeconds = totalDurationMinutes * 60;
-        
-        // Filter subtests: Hanya tampilkan subtes yang memiliki soal
-        const activeSubtests = subtests.filter(st => 
-          questions.some(q => q.subtestId === st.id)
+
+        const startingSubtestId = payload.subtests?.[0]?.id;
+        initializeExam(
+          payload.questions || [],
+          payload.subtests || [],
+          payload.durationSeconds || 6000,
+          payload.sessionId,
+          startingSubtestId
         );
-
-        // Gunakan subtest yang difilter (jika kosong, fallback ke semua agar tidak crash)
-        const finalSubtests = activeSubtests.length > 0 ? activeSubtests : subtests;
-        const startingSubtestId = finalSubtests[0]?.id;
-
-        initializeExam(questions, finalSubtests, durationSeconds, sessionId, startingSubtestId);
         setPhase('exam');
-        setLoading(false);
-        
-        // 6. Get User Profile for NIK/Unit info
-        const userSnap = await getDoc(doc(db, 'users', uid));
-        const userData = userSnap.exists() ? userSnap.data() : {};
-
         setExamData({
-          tryout: tryoutInfo,
-          uid: uid,
-          user: {
-            nama: userData.name || displayName,
-            nik: userData.nik || '0000000000000000',
-            unit: userData.institution || 'Koperasi Desa',
-            email: email || userData.email || 'peserta@tryoutin.id',
-            photoURL: userData.photoURL || userData.photoUrl || photoURL || null,
-            initials: (userData.name || displayName || 'P').substring(0, 2).toUpperCase(),
-          }
+          tryout: payload.tryout,
+          uid: payload.uid,
+          user: payload.user,
         });
-        
         setLoading(false);
       } catch (err: any) {
+        if (isCancelled) return;
         console.error(err);
-        setError("Gagal memuat: " + err.message);
+        setError('Gagal memuat: ' + (err?.message || 'Koneksi bermasalah'));
         setLoading(false);
       }
-    };
+    });
 
-    if (auth) {
-      const unsubscribe = onAuthStateChanged(auth, (user) => {
-        if (user) {
-          setupExam(user.uid, user.email!, user.displayName || user.email!.split('@')[0], user.photoURL);
-        } else {
-          router.push('/login');
-        }
-      });
-      return () => unsubscribe();
-    } else {
-      router.push('/login');
-    }
-  }, [params.tryoutId, initializeExam, setPhase, router]);
+    return () => {
+      isCancelled = true;
+      unsubscribe();
+    };
+  }, [params.tryoutId, paketIdFromUrl, initializeExam, setPhase, router]);
 
   if (loading) {
     return (
@@ -246,77 +126,49 @@ export default function TryoutExamPage() {
       tryout={examData.tryout}
       user={examData.user}
       onSubmit={async () => {
+        if (submittingRef.current) return;
+
         const state = useExamStore.getState();
-        const { questions, answers, sessionId } = state;
+        const { answers, sessionId } = state;
 
         if (!sessionId || !examData.uid) {
           Swal.fire('Gagal', 'Sesi tidak valid.', 'error');
           return;
         }
 
-        let totalScore = 0;
-        const subtestScores: Record<string, number> = {};
-
-        questions.forEach(q => {
-          const selectedIndex = answers[q.id];
-          let score = 0;
-          
-          if (selectedIndex !== undefined) {
-            const opt = q.options[selectedIndex];
-            
-            // Logika Scoring:
-            // 1. Cek Weighted (Bobot)
-            if (q.scoringType === 'weighted') {
-              // Cek di opsi (manual) atau di array weightedScores (excel)
-              score = opt.score || (q.weightedScores ? q.weightedScores[selectedIndex] : 0) || 0;
-            } 
-            // 2. Cek Penalty (Minus)
-            else if (q.scoringType === 'penalty') {
-              const isCorrect = opt.isCorrect || q.correctIndex === selectedIndex;
-              score = isCorrect ? (opt.score || 5) : -1;
-            } 
-            // 3. Cek Binary/Fixed
-            else {
-              const isCorrect = opt.isCorrect || q.correctIndex === selectedIndex;
-              score = isCorrect ? (opt.score || 5) : 0;
-            }
-          }
-          
-          totalScore += score;
-          subtestScores[q.subtestId] = (subtestScores[q.subtestId] || 0) + score;
-        });
-
-        let totalDurationMinutes = examData.tryout.scoringConfig?.duration || 0;
-        if (!totalDurationMinutes && examData.tryout.jenisTests) {
-          examData.tryout.jenisTests.forEach((jt: any) => {
-            if (jt.hasSubtests && jt.subtests) {
-              jt.subtests.forEach((st: any) => {
-                totalDurationMinutes += st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30;
-              });
-            } else {
-              totalDurationMinutes += jt.durationMinutes || jt.duration || 30;
-            }
-          });
+        const auth = getAuthClient();
+        const firebaseUser = auth?.currentUser;
+        if (!firebaseUser) {
+          Swal.fire('Sesi Berakhir', 'Silakan login kembali.', 'error');
+          router.push('/login');
+          return;
         }
-        if (!totalDurationMinutes) totalDurationMinutes = 100;
-        const durationSeconds = totalDurationMinutes * 60;
-        const timeUsedSeconds = durationSeconds - state.timeLeft;
 
+        submittingRef.current = true;
         try {
-          await finishTryoutSession({
-            uid: examData.uid,
-            sessionId: sessionId,
-            status: 'finished',
-            answers: answers,
-            subtestScores: subtestScores,
-            subtestTimings: {},
-            totalScore: totalScore,
-            timeUsedSeconds: timeUsedSeconds,
+          const idToken = await firebaseUser.getIdToken();
+          const res = await fetch('/api/exam/submit', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              tryoutId: params.tryoutId,
+              sessionId,
+              answers,
+            }),
           });
-          
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.error || 'Gagal menyimpan dan menilai jawaban.');
+          }
+
           router.push(`/tryout-saya/${params.tryoutId}/result?sessionId=${sessionId}`);
         } catch (e: any) {
-          console.error("DETAILED SAVE ERROR:", e);
+          submittingRef.current = false;
+          console.error('DETAILED SAVE ERROR:', e);
           Swal.fire('Error', `Gagal menyimpan jawaban: ${e.message || 'Koneksi bermasalah'}.`, 'error');
         }
       }}
