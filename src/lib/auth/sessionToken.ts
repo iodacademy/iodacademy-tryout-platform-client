@@ -106,11 +106,10 @@ export async function verifySessionToken(token: string | undefined | null): Prom
 
   try {
     const key = await getHmacKey(secretMaterial);
-    const sigBuffer = sigBytes.buffer.slice(sigBytes.byteOffset, sigBytes.byteOffset + sigBytes.byteLength) as ArrayBuffer;
     const isValid = await crypto.subtle.verify(
       'HMAC',
       key,
-      sigBuffer,
+      sigBytes as unknown as BufferSource,
       textEncoder.encode(encodedPayload)
     );
 

@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import LoginScreen from '@/components/auth/LoginScreen';
 import { createServerAuthSession } from '@/lib/auth/sessionClient';
 
@@ -9,8 +8,6 @@ interface LoginPageClientProps {
 }
 
 export default function LoginPageClient({ nextPath }: LoginPageClientProps) {
-  const router = useRouter();
-
   return (
     <LoginScreen
       nextPath={nextPath}
@@ -19,7 +16,7 @@ export default function LoginPageClient({ nextPath }: LoginPageClientProps) {
         // Gunakan nextPath dari user jika ada (kasus iOS redirect yang menyimpan path sebelumnya)
         // Fallback ke nextPath dari prop halaman
         const destination = user.nextPath || nextPath;
-        router.push(destination);
+        window.location.assign(destination);
       }}
     />
   );
