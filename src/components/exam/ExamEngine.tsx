@@ -63,6 +63,13 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
   // Violation counter — setiap kali keluar fullscreen dihitung
   const [violationCount, setViolationCount] = useState(0);
   const violationCountRef = useRef(0); // Ref untuk akses di dalam event listener
+  const initialTimeLeftRef = useRef(0);
+
+  useEffect(() => {
+    if (sessionId && timeLeft > 0 && initialTimeLeftRef.current === 0) {
+      initialTimeLeftRef.current = timeLeft;
+    }
+  }, [sessionId, timeLeft]);
 
   // Deteksi iOS — iPhone tidak mendukung Fullscreen API sama sekali
   const isIOS = typeof window !== 'undefined' ? isIOSOrSafari() : false;
@@ -240,8 +247,15 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
     if (phase !== 'exam' || !sessionId || !uid) return;
 
     if (timeLeft > 0 && timeLeft % 30 === 0) {
-      const durationSeconds = tryout?.durationMinutes * 60 || 0;
-      const timeUsedSeconds = Math.max(0, durationSeconds - timeLeft);
+      const explicitMinutes = Number(tryout?.durationMinutes || tryout?.scoringConfig?.duration || 0);
+      const subtestMinutes = subtests.reduce((total, st) => total + (Number(st.duration) || 0), 0);
+      const durationSeconds =
+        explicitMinutes > 0
+          ? explicitMinutes * 60
+          : subtestMinutes > 0
+            ? subtestMinutes * 60
+            : initialTimeLeftRef.current;
+      const timeUsedSeconds = durationSeconds > 0 ? Math.max(0, durationSeconds - timeLeft) : 0;
       
       saveTryoutProgress({
         uid,
@@ -250,7 +264,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
         timeUsedSeconds,
       }).catch(err => console.error("Auto-save failed:", err));
     }
-  }, [timeLeft, phase, sessionId, uid, answers, tryout?.durationMinutes]);
+  }, [timeLeft, phase, sessionId, uid, answers, subtests, tryout?.durationMinutes, tryout?.scoringConfig?.duration]);
 
   if (questions.length === 0) {
     return (
