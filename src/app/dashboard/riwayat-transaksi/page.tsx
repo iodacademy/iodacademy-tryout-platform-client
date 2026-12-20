@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { onAuthStateChanged } from 'firebase/auth';
 import { getFirestoreClient, getAuthClient } from '@/lib/firebase/firebaseClient';
 import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
 import AppShell from '@/components/layout/AppShell';
@@ -9,23 +10,43 @@ import { Loader2, Receipt, Clock, CheckCircle2, XCircle, CreditCard } from 'luci
 import Swal from 'sweetalert2';
 import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 
+function isSafeHttpUrl(rawUrl: unknown): rawUrl is string {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export default function RiwayatTransaksiPage() {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchTransactions = async () => {
-      const auth = getAuthClient();
-      const db = getFirestoreClient();
-      
-      // Wait a bit for auth to resolve if needed
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const user = auth?.currentUser;
+    const auth = getAuthClient();
+    const db = getFirestoreClient();
 
-      if (!db || !user) {
+    if (!auth || !db) {
+      setLoading(false);
+      return;
+    }
+
+    let isCancelled = false;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (isCancelled) return;
+
+      if (!user) {
+        setTransactions([]);
         setLoading(false);
         return;
       }
+
+      setLoading(true);
+      setFetchError(null);
 
       try {
         const q = query(
@@ -34,24 +55,42 @@ export default function RiwayatTransaksiPage() {
           orderBy('createdAt', 'desc')
         );
         const snapshot = await getDocs(q);
+        if (isCancelled) return;
         const txList = snapshot.docs.map(d => ({
           id: d.id,
           ...d.data()
         }));
         setTransactions(txList);
       } catch (err) {
+        if (isCancelled) return;
         console.error("Error fetching transactions:", err);
+        setFetchError('Gagal memuat riwayat transaksi. Silakan coba muat ulang halaman.');
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
-    };
+    });
 
-    fetchTransactions();
+    return () => {
+      isCancelled = true;
+      unsubscribe();
+    };
   }, []);
 
-  const handleResumePayment = async (snapToken: string, midtransMode?: string) => {
+  const handleResumePayment = async (tx: { snapToken?: string; midtransMode?: string; invoiceUrl?: string }) => {
+    if (isSafeHttpUrl(tx.invoiceUrl)) {
+      window.location.assign(tx.invoiceUrl);
+      return;
+    }
+
+    if (!tx.snapToken) {
+      Swal.fire('Info', 'Tautan pembayaran tidak tersedia untuk transaksi ini.', 'info');
+      return;
+    }
+
     try {
-      const mode = midtransMode || 'sandbox';
+      const mode = tx.midtransMode || 'sandbox';
       const clientKey = mode === 'production'
         ? (process.env.NEXT_PUBLIC_MIDTRANS_PRODUCTION_CLIENT_KEY || '')
         : (process.env.NEXT_PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY || '');
@@ -61,7 +100,7 @@ export default function RiwayatTransaksiPage() {
       // @ts-ignore
       if (window.snap) {
         // @ts-ignore
-        window.snap.pay(snapToken, {
+        window.snap.pay(tx.snapToken, {
           onSuccess: function() {
             Swal.fire('Berhasil!', 'Pembayaran sukses. Diamond kamu akan segera bertambah.', 'success')
               .then(() => window.location.reload());
@@ -124,6 +163,10 @@ export default function RiwayatTransaksiPage() {
             <Loader2 className="w-10 h-10 animate-spin mb-4 text-blue-700" />
             <p className="text-sm font-medium tracking-wide">Memuat riwayat...</p>
           </div>
+        ) : fetchError ? (
+          <div className="mt-8 bg-red-50 rounded-3xl border border-red-200 p-10 text-center">
+            <p className="text-sm font-semibold text-red-700">{fetchError}</p>
+          </div>
         ) : transactions.length === 0 ? (
           <div className="mt-8 bg-white rounded-3xl border border-slate-200 p-12 text-center flex flex-col items-center justify-center">
             <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-4">
@@ -150,15 +193,15 @@ export default function RiwayatTransaksiPage() {
                       <CreditCard className="w-4 h-4" /> Rp{(tx.amount || 0).toLocaleString('id-ID')}
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <Clock className="w-4 h-4" /> {tx.createdAt ? new Date(tx.createdAt.toDate()).toLocaleString('id-ID') : '-'}
+                      <Clock className="w-4 h-4" /> {typeof tx.createdAt?.toDate === 'function' ? new Date(tx.createdAt.toDate()).toLocaleString('id-ID') : '-'}
                     </span>
                   </div>
                 </div>
 
-                {tx.status === 'pending' && tx.snapToken && (
+                {tx.status === 'pending' && (tx.snapToken || isSafeHttpUrl(tx.invoiceUrl)) && (
                   <div className="shrink-0 mt-4 md:mt-0">
                     <button
-                      onClick={() => handleResumePayment(tx.snapToken, tx.midtransMode)}
+                      onClick={() => handleResumePayment(tx)}
                       className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold hover:from-amber-600 hover:to-amber-700 shadow-lg shadow-amber-500/20 active:scale-95 transition"
                     >
                       Bayar Sekarang
