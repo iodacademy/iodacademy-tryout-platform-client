@@ -10,11 +10,11 @@ import { Loader2, Receipt, Clock, CheckCircle2, XCircle, CreditCard } from 'luci
 import Swal from 'sweetalert2';
 import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 
-function isSafeHttpUrl(rawUrl: unknown): rawUrl is string {
+function isSafeHttpsUrl(rawUrl: unknown): rawUrl is string {
   if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
   try {
     const parsed = new URL(rawUrl);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
@@ -79,7 +79,7 @@ export default function RiwayatTransaksiPage() {
   }, []);
 
   const handleResumePayment = async (tx: { snapToken?: string; midtransMode?: string; invoiceUrl?: string }) => {
-    if (isSafeHttpUrl(tx.invoiceUrl)) {
+    if (isSafeHttpsUrl(tx.invoiceUrl)) {
       window.location.assign(tx.invoiceUrl);
       return;
     }
@@ -198,7 +198,7 @@ export default function RiwayatTransaksiPage() {
                   </div>
                 </div>
 
-                {tx.status === 'pending' && (tx.snapToken || isSafeHttpUrl(tx.invoiceUrl)) && (
+                {tx.status === 'pending' && (tx.snapToken || isSafeHttpsUrl(tx.invoiceUrl)) && (
                   <div className="shrink-0 mt-4 md:mt-0">
                     <button
                       onClick={() => handleResumePayment(tx)}
