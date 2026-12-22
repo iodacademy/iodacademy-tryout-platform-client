@@ -65,8 +65,8 @@ Berikut daftar variabel environment yang digunakan oleh aplikasi ini (tanpa nila
 - `FIREBASE_CLIENT_EMAIL` — Email service account Firebase Admin.
 - `FIREBASE_PRIVATE_KEY` — Private key service account Firebase Admin (hanya di server, jangan gunakan prefix `NEXT_PUBLIC_`).
 
-### 4. Sesi Autentikasi Server *(jika digunakan)*
-- `AUTH_SESSION_SECRET` *(opsional)* — Rahasia penandatanganan cookie sesi server (jika tidak diset, diturunkan dari rahasia server yang tersedia).
+### 4. Sesi Autentikasi Server
+- `AUTH_SESSION_SECRET` — Rahasia penandatanganan cookie sesi server (`ioda_session`). **Wajib** dikonfigurasi tersendiri di environment `production` (tidak fallback ke `FIREBASE_PRIVATE_KEY`); pada environment development lokal boleh memakai fallback `FIREBASE_PRIVATE_KEY` jika belum diset.
 
 ### 5. Pembayaran (Mayar & Midtrans)
 - `MAYAR_SANDBOX_API_KEY` — API key Mayar mode sandbox (server).
