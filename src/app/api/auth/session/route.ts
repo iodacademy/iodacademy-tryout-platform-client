@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Token autentikasi diperlukan.' }, { status: 401 });
     }
 
-    const decoded = await getAdminAuth().verifyIdToken(idToken);
+    const decoded = await getAdminAuth().verifyIdToken(idToken, true);
     const uid = decoded.uid;
     const email = decoded.email || '';
 

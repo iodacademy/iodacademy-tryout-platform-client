@@ -31,15 +31,19 @@ function fromBase64Url(input: string): Uint8Array | null {
 }
 
 function getSessionSecretMaterial(): string | null {
-  const secret = process.env.AUTH_SESSION_SECRET || process.env.FIREBASE_PRIVATE_KEY;
-  if (!secret || !secret.trim()) {
+  const explicitSecret = process.env.AUTH_SESSION_SECRET?.trim();
+  if (explicitSecret) {
+    return explicitSecret;
+  }
+  if (process.env.NODE_ENV === 'production') {
     return null;
   }
-  return secret;
+  const devFallback = process.env.FIREBASE_PRIVATE_KEY?.trim();
+  return devFallback || null;
 }
 
 async function getHmacKey(secretMaterial: string): Promise<CryptoKey> {
-  // Hash secret material first so arbitrary-length PEM keys normalize to 256-bit key material
+  // Hash secret material first so arbitrary-length keys normalize to 256-bit key material
   const digest = await crypto.subtle.digest('SHA-256', textEncoder.encode(`ioda-session-v1:${secretMaterial}`));
   return crypto.subtle.importKey(
     'raw',
@@ -59,7 +63,11 @@ export async function createSessionToken(
 ): Promise<string> {
   const secretMaterial = getSessionSecretMaterial();
   if (!secretMaterial) {
-    throw new Error('AUTH_SESSION_SECRET atau FIREBASE_PRIVATE_KEY belum dikonfigurasi.');
+    throw new Error(
+      process.env.NODE_ENV === 'production'
+        ? 'AUTH_SESSION_SECRET wajib dikonfigurasi di environment production.'
+        : 'AUTH_SESSION_SECRET atau FIREBASE_PRIVATE_KEY belum dikonfigurasi.'
+    );
   }
 
   const now = Math.floor(Date.now() / 1000);

@@ -45,7 +45,7 @@ export async function requireAuthenticatedUser(req: Request): Promise<Authentica
 
   if (bearerToken) {
     try {
-      const decoded = await getAdminAuth().verifyIdToken(bearerToken);
+      const decoded = await getAdminAuth().verifyIdToken(bearerToken, true);
       return {
         uid: decoded.uid,
         email: decoded.email || '',
