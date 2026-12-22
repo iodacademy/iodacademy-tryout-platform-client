@@ -137,31 +137,6 @@ export async function resolveQuestionDocs(
       .get();
   }
 
-  if (qSnap.empty) {
-    const allPaketsSnap = await adminDb
-      .collection('tryouts')
-      .doc(tryoutId)
-      .collection('pakets')
-      .get();
-
-    for (const pDoc of allPaketsSnap.docs) {
-      if (pDoc.id === paketId) continue;
-      const altSnap = await adminDb
-        .collection('tryouts')
-        .doc(tryoutId)
-        .collection('pakets')
-        .doc(pDoc.id)
-        .collection('questions')
-        .orderBy('orderIndex', 'asc')
-        .get();
-
-      if (!altSnap.empty) {
-        qSnap = altSnap;
-        break;
-      }
-    }
-  }
-
   return qSnap.docs.map((doc) => ({
     id: doc.id,
     ...(doc.data() as Omit<RawQuestionDoc, 'id'>),
@@ -214,13 +189,13 @@ export function sanitizeQuestionForReview(q: RawQuestionDoc, showAnswerKey: bool
     images,
     subtestId,
     jenisTestId,
-    explanation: q.explanation,
-    explanationMedia: q.explanationMedia,
   };
 
   if (showAnswerKey) {
     return {
       ...base,
+      explanation: q.explanation,
+      explanationMedia: q.explanationMedia,
       correctIndex: q.correctIndex ?? null,
       weightedScores: q.weightedScores ?? null,
       options: Array.isArray(q.options) ? q.options : [],

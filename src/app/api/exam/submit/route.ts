@@ -51,6 +51,47 @@ export async function POST(req: Request) {
     }
 
     const paketId = String(initialSession.paketId || '');
+    const sourceType = initialSession.sourceType || 'mandiri';
+    const sourceId = initialSession.sourceId || tryoutId;
+
+    if (sourceType === 'mandiri') {
+      const activeSnap = await adminDb
+        .collection('users')
+        .doc(uid)
+        .collection('activeTryouts')
+        .doc(sourceId)
+        .get();
+      if (!activeSnap.exists) {
+        return NextResponse.json(
+          { error: 'Anda belum membeli atau mengaktifkan Tryout ini.' },
+          { status: 403 }
+        );
+      }
+      const activeData = activeSnap.data()!;
+      const assignedPakets: string[] = Array.isArray(activeData.assignedPakets)
+        ? activeData.assignedPakets
+        : [];
+      if (assignedPakets.length === 0 || (paketId && !assignedPakets.includes(paketId))) {
+        return NextResponse.json(
+          { error: 'Anda tidak memiliki akses ke paket soal ini.' },
+          { status: 403 }
+        );
+      }
+    } else {
+      const eventSnap = await adminDb
+        .collection('users')
+        .doc(uid)
+        .collection('eventAccess')
+        .doc(sourceId)
+        .get();
+      if (!eventSnap.exists) {
+        return NextResponse.json(
+          { error: 'Anda belum memiliki akses untuk event ini.' },
+          { status: 403 }
+        );
+      }
+    }
+
     const tryoutSnap = await adminDb.collection('tryouts').doc(tryoutId).get();
     if (!tryoutSnap.exists) {
       return NextResponse.json({ error: 'Data Tryout tidak ditemukan.' }, { status: 404 });
@@ -106,7 +147,10 @@ export async function POST(req: Request) {
           : adminDb.collection('users').doc(uid).collection('eventAccess').doc(sourceId);
 
       const sourceSnapshot = await transaction.get(sourceRef);
-      const sourceData = sourceSnapshot.exists ? sourceSnapshot.data()! : null;
+      if (!sourceSnapshot.exists) {
+        throw new Error('ACTIVE_TRYOUT_NOT_FOUND');
+      }
+      const sourceData = sourceSnapshot.data()!;
 
       transaction.set(
         sessionRef,
@@ -138,12 +182,6 @@ export async function POST(req: Request) {
           maxAttempts: sourceData?.maxAttempts ?? tryoutData.maxAttempts ?? 3,
         };
 
-        if (!sourceSnapshot.exists) {
-          sourceUpdates.activatedAt = admin.firestore.FieldValue.serverTimestamp();
-          sourceUpdates.bestScore = null;
-          sourceUpdates.bestSessionId = null;
-        }
-
         if (shouldUpdateBestScore) {
           sourceUpdates.bestScore = totalScore;
           sourceUpdates.bestSessionId = session.sessionId;
@@ -158,12 +196,6 @@ export async function POST(req: Request) {
           attemptCount,
           maxAttempts: sourceData?.maxAttempts ?? tryoutData.maxAttempts ?? 1,
         };
-
-        if (!sourceSnapshot.exists) {
-          sourceUpdates.activatedAt = admin.firestore.FieldValue.serverTimestamp();
-          sourceUpdates.expiresAt = null;
-          sourceUpdates.bestScore = null;
-        }
 
         if (shouldUpdateBestScore) {
           sourceUpdates.bestScore = totalScore;
@@ -182,6 +214,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json(result);
   } catch (error: any) {
+    if (error?.message === 'ACTIVE_TRYOUT_NOT_FOUND') {
+      return NextResponse.json({ error: 'Anda belum membeli atau mengaktifkan Tryout ini.' }, { status: 403 });
+    }
     console.error('[EXAM_SUBMIT] Error:', error);
     return NextResponse.json({ error: error.message || 'Gagal menyimpan dan menilai ujian.' }, { status: 500 });
   }

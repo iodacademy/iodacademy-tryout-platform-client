@@ -112,7 +112,7 @@ function QuestionCard({ question, userAnswerIdx, index, showAnswerKey, attemptNu
             <Lock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
             <p className="text-xs text-amber-800">
               <strong>Kunci jawaban tersembunyi.</strong>{' '}
-              {remaining > 0 ? `Masih ada ${remaining} percobaan lagi — pelajari pembahasannya dulu!` : 'Kunci tampil setelah percobaan terakhir.'}
+              {remaining > 0 ? `Masih ada ${remaining} percobaan lagi — selesaikan percobaan tersisa atau buka kunci untuk melihat jawaban & pembahasan.` : 'Kunci jawaban dan pembahasan tampil setelah percobaan terakhir.'}
             </p>
           </div>
         )}
