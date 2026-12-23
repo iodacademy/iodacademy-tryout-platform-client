@@ -53,6 +53,7 @@ export default function TryoutExamPage() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${idToken}`,
           },
+          credentials: 'include',
           body: JSON.stringify({
             tryoutId: params.tryoutId,
             paketId: paketIdFromUrl || undefined,
@@ -153,6 +154,7 @@ export default function TryoutExamPage() {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${idToken}`,
             },
+            credentials: 'include',
             body: JSON.stringify({
               tryoutId: params.tryoutId,
               sessionId,

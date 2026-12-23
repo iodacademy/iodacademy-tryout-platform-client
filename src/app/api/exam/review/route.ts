@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/firebaseAdmin';
-import { verifyExamRequestUser } from '@/lib/exam/verifyExamUser';
+import { requireAuthenticatedUser } from '@/lib/auth/serverAuth';
 import { resolveQuestionDocs, sanitizeQuestionForReview } from '@/lib/utils/scoring';
 
 export async function POST(req: Request) {
   try {
-    const authUser = await verifyExamRequestUser(req);
+    const authUser = await requireAuthenticatedUser(req);
     if (!authUser) {
       return NextResponse.json({ error: 'Unauthorized: silakan login ulang.' }, { status: 401 });
     }

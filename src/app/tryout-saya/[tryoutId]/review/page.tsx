@@ -4,10 +4,6 @@ import { useEffect, useState, Suspense, useMemo } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { getAuthClient } from '@/lib/firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
-<<<<<<< HEAD
-import { doc, getDoc, getDocs, collection, query, orderBy, updateDoc } from 'firebase/firestore';
-=======
->>>>>>> 9cd43e5 (fix: move exam question sanitization and scoring to server API)
 import {
   CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight,
   BookOpen, FileVideo, FileText, AlertCircle, Lock, Unlock, AlertTriangle
@@ -206,6 +202,7 @@ function ReviewContent() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${idToken}`,
           },
+          credentials: 'include',
           body: JSON.stringify({
             tryoutId: params.tryoutId,
             sessionId,
@@ -272,6 +269,7 @@ function ReviewContent() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
         },
+        credentials: 'include',
         body: JSON.stringify({
           tryoutId: params.tryoutId,
           sessionId,
@@ -390,9 +388,9 @@ function ReviewContent() {
             <div className="flex items-start gap-3 min-w-0">
               <Lock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-bold text-amber-800">Kunci jawaban dikunci</p>
+                <p className="text-sm font-bold text-amber-800">Kunci jawaban &amp; pembahasan dikunci</p>
                 <p className="text-xs text-amber-700 mt-0.5">
-                  Kamu masih punya <strong>{remainingAttempts} percobaan</strong> tersisa. Pelajari pembahasannya lalu coba lagi!
+                  Kamu masih punya <strong>{remainingAttempts} percobaan</strong> tersisa. Selesaikan percobaan tersisa atau buka kunci untuk melihat jawaban &amp; pembahasan.
                   Kunci akan otomatis terbuka di percobaan ke-{maxAttempts}.
                 </p>
               </div>
