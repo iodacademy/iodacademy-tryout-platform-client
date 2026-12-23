@@ -1,8 +1,10 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Clock, GraduationCap, X, Maximize2 } from 'lucide-react';
 import type { ExamAnswers, ExamQuestion, SubtestInfo } from '@/store/examStore';
 import Logo from '@/components/ui/Logo';
+import { isIOSOrSafari } from '@/lib/firebase/firebaseClient';
 
 interface SubtestTabsProps {
   tryout: any;
@@ -42,6 +44,25 @@ export default function SubtestTabs({
   onSelectSubtest,
   onOpenExitDialog,
 }: SubtestTabsProps) {
+  const [supportsFullscreen, setSupportsFullscreen] = useState(false);
+
+  useEffect(() => {
+    setSupportsFullscreen(
+      !isIOSOrSafari() &&
+      typeof document !== 'undefined' &&
+      typeof document.documentElement?.requestFullscreen === 'function'
+    );
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    if (!supportsFullscreen) return;
+    if (!document.fullscreenElement) {
+      Promise.resolve(document.documentElement.requestFullscreen()).catch(() => {});
+    } else if (typeof document.exitFullscreen === 'function') {
+      Promise.resolve(document.exitFullscreen()).catch(() => {});
+    }
+  };
+
   const timeWarning = timeLeft < 300;
   const timeDanger = timeLeft < 60;
 
@@ -87,19 +108,15 @@ export default function SubtestTabs({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => {
-                if (!document.fullscreenElement) {
-                  document.documentElement.requestFullscreen();
-                } else if (document.exitFullscreen) {
-                  document.exitFullscreen();
-                }
-              }}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-800 border border-slate-700 hover:bg-blue-600 hover:border-blue-500 transition-all flex items-center justify-center group shrink-0"
-              title="Layar Penuh"
-            >
-              <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-white transition-colors" />
-            </button>
+            {supportsFullscreen && (
+              <button
+                onClick={handleToggleFullscreen}
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-slate-800 border border-slate-700 hover:bg-blue-600 hover:border-blue-500 transition-all flex items-center justify-center group shrink-0"
+                title="Layar Penuh"
+              >
+                <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 group-hover:text-white transition-colors" />
+              </button>
+            )}
 
             <button
               onClick={onOpenExitDialog}
