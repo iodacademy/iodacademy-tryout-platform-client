@@ -2,14 +2,14 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle, Loader2, AlertCircle } from 'lucide-react';
+import { CheckCircle, Loader2, AlertCircle, Clock } from 'lucide-react';
 
 function PaymentSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get('orderId');
 
-  const [status, setStatus] = useState<'verifying' | 'success' | 'already_done' | 'error'>('verifying');
+  const [status, setStatus] = useState<'verifying' | 'success' | 'already_done' | 'pending' | 'error'>('verifying');
   const [countdown, setCountdown] = useState(5);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -21,6 +21,8 @@ function PaymentSuccessContent() {
       return;
     }
 
+    let isCancelled = false;
+
     const verify = async () => {
       try {
         const res = await fetch('/api/payment/verify', {
@@ -29,26 +31,40 @@ function PaymentSuccessContent() {
           body: JSON.stringify({ orderId }),
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if (isCancelled) return;
 
-        if (res.ok && (data.status === 'ok' || data.status === 'already_settled')) {
-          setStatus(data.status === 'already_settled' ? 'already_done' : 'success');
+        if (!res.ok) {
+          throw new Error(data.error || 'Pembayaran belum dapat diverifikasi.');
+        }
+
+        if (data.status === 'ok') {
+          setStatus('success');
+        } else if (data.status === 'already_settled') {
+          setStatus('already_done');
+        } else if (data.status === 'skipped' && data.reason === 'not_mayar') {
+          setStatus('pending');
         } else {
-          throw new Error(data.error || 'Verifikasi gagal');
+          throw new Error(data.error || `Transaksi belum berstatus berhasil (${data.reason || 'belum lunas'}).`);
         }
       } catch (err: any) {
-        console.error('[payment-success] Verify error:', err.message);
-        // Still show success to user — webhook might process it later
-        setStatus('success');
+        if (isCancelled) return;
+        console.error('[payment-success] Verify error:', err?.message);
+        setStatus('error');
+        setErrorMsg(err?.message || 'Gagal memverifikasi pembayaran. Silakan periksa Riwayat Transaksi.');
       }
     };
 
     verify();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [orderId]);
 
-  // Step 2: Countdown redirect after verification
+  // Step 2: Countdown redirect only when verification actually succeeded
   useEffect(() => {
-    if (status === 'verifying') return;
+    if (status !== 'success' && status !== 'already_done') return;
 
     const timer = setInterval(() => {
       setCountdown(prev => {
@@ -79,16 +95,39 @@ function PaymentSuccessContent() {
           <h1 className="text-xl font-bold text-slate-700 mb-2">Memverifikasi Pembayaran...</h1>
           <p className="text-slate-400 text-sm">Mohon tunggu sebentar</p>
         </>
+      ) : status === 'pending' ? (
+        <>
+          <div className="w-24 h-24 mx-auto mb-6 flex items-center justify-center">
+            <Clock className="w-16 h-16 text-amber-500" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-800 mb-2">Menunggu Konfirmasi Pembayaran</h1>
+          <p className="text-slate-500 text-sm mb-6">
+            Pembayaran Anda sedang diproses. Diamond akan otomatis bertambah setelah konfirmasi diterima.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button onClick={() => router.push('/dashboard/riwayat-transaksi')} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl text-sm font-bold hover:bg-blue-800 transition-all">
+              Cek Riwayat Transaksi
+            </button>
+            <button onClick={() => router.push('/dashboard')} className="px-5 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 transition-all">
+              Ke Dashboard
+            </button>
+          </div>
+        </>
       ) : status === 'error' ? (
         <>
           <div className="w-24 h-24 mx-auto mb-6 flex items-center justify-center">
             <AlertCircle className="w-16 h-16 text-red-400" />
           </div>
-          <h1 className="text-xl font-bold text-red-600 mb-2">Terjadi Kesalahan</h1>
+          <h1 className="text-xl font-bold text-red-600 mb-2">Verifikasi Belum Berhasil</h1>
           <p className="text-slate-500 text-sm mb-6">{errorMsg}</p>
-          <button onClick={() => router.push('/dashboard')} className="px-6 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 transition-all">
-            Ke Dashboard
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button onClick={() => router.push('/dashboard/riwayat-transaksi')} className="px-5 py-2.5 bg-blue-700 text-white rounded-xl text-sm font-bold hover:bg-blue-800 transition-all">
+              Cek Riwayat Transaksi
+            </button>
+            <button onClick={() => router.push('/dashboard')} className="px-5 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold hover:bg-slate-800 transition-all">
+              Ke Dashboard
+            </button>
+          </div>
         </>
       ) : (
         <>
