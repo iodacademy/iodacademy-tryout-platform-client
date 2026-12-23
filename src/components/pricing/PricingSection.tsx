@@ -173,8 +173,11 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
   );
 }
 
-import { getAuthClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
+import {
+  createServerAuthSession,
+  getClientIdToken,
+  waitForFirebaseUser,
+} from '@/lib/auth/sessionClient';
 
 function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, discount, favorite, features, isDashboard, color }: any) {
   const cColor = color || 'blue';
@@ -267,25 +270,20 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
   const map = colorMap[cColor] || colorMap.blue;
 
   const handleBuy = async () => {
-    const auth = getAuthClient();
-    const firebaseUser = auth?.currentUser;
-    const sessionUser = getSessionUser();
+    let firebaseUser = await waitForFirebaseUser();
+    let email = firebaseUser?.email || '';
+    let userName = firebaseUser?.displayName || email.split('@')[0] || 'Siswa';
 
-    let uid = firebaseUser?.uid || sessionUser?.uid;
-    let email = firebaseUser?.email || sessionUser?.email;
-    let userName = firebaseUser?.displayName || (sessionUser as any)?.nama || (sessionUser as any)?.name || email?.split('@')[0] || 'Siswa';
-
-    if (!uid) {
+    if (!firebaseUser) {
       try {
         const { loginWithGoogle } = await import('@/lib/firebase/authService');
-        const { setClientAuthSession } = await import('@/lib/auth/sessionClient');
 
         const profile = await loginWithGoogle();
         if (profile) {
-          setClientAuthSession(profile.uid ?? '', profile.email ?? '');
-          uid = profile.uid;
-          email = profile.email;
-          userName = profile.name;
+          await createServerAuthSession();
+          firebaseUser = await waitForFirebaseUser();
+          email = profile.email || firebaseUser?.email || '';
+          userName = profile.name || firebaseUser?.displayName || email.split('@')[0] || 'Siswa';
         } else {
           throw new Error('Gagal login.');
         }
@@ -293,6 +291,12 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         Swal.fire('Login Dibatalkan', 'Silakan login terlebih dahulu untuk melakukan Top-Up.', 'warning');
         return;
       }
+    }
+
+    const idToken = await getClientIdToken();
+    if (!idToken) {
+      Swal.fire('Akses Ditolak', 'Sesi login tidak valid. Silakan login ulang.', 'error');
+      return;
     }
 
     try {
@@ -305,13 +309,16 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         }
       });
 
-      // Call the unified checkout API
+      // Call the unified checkout API with verified Firebase ID token
       const res = await fetch('/api/payment/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        credentials: 'include',
         body: JSON.stringify({
           packageId: id,
-          uid: uid,
           userEmail: email,
           userName: userName,
         })

@@ -15,7 +15,6 @@ import {
 import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot } from 'firebase/firestore';
 
@@ -161,11 +160,7 @@ export default function TryoutSayaPage() {
     if (auth) {
       const unsubscribe = onAuthStateChanged(auth, (user) => {
         if (user) setupListeners(user.uid);
-        else {
-          const localUser = getSessionUser();
-          if (localUser) setupListeners(localUser.uid);
-          else setLoading(false);
-        }
+        else setLoading(false);
       });
       return () => {
         unsubscribe();
@@ -173,9 +168,7 @@ export default function TryoutSayaPage() {
         unsubActive?.();
       };
     } else {
-      const localUser = getSessionUser();
-      if (localUser) setupListeners(localUser.uid);
-      else setLoading(false);
+      setLoading(false);
       return () => {
         unsubUser?.();
         unsubActive?.();

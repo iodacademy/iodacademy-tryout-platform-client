@@ -7,7 +7,6 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { useExamStore } from '@/store/examStore';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import Link from 'next/link';
 
 function formatTime(totalSeconds: number) {
@@ -59,17 +58,11 @@ function ResultContent() {
     if (auth) {
       const unsub = onAuthStateChanged(auth, (user) => {
         if (user) fetchResult(user.uid);
-        else {
-          const local = getSessionUser();
-          if (local) fetchResult(local.uid);
-          else router.push('/login');
-        }
+        else router.push('/login');
       });
       return () => unsub();
     } else {
-      const local = getSessionUser();
-      if (local) fetchResult(local.uid);
-      else router.push('/login');
+      router.push('/login');
     }
   }, [params.tryoutId, sessionId, router]);
 

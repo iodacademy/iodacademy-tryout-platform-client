@@ -5,7 +5,6 @@ import { useParams, useRouter } from 'next/navigation';
 import AppShell from '@/components/layout/AppShell';
 import PageHeader from '@/components/ui/PageHeader';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { activateTryoutForUser, getUserProfile, addMorePaketsToActiveTryout } from '@/lib/firebase/userService';
 import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -104,14 +103,11 @@ export default function TryoutDetailPage() {
           if (user) {
             await fetchUserData(user.uid);
           } else {
-            const localUser = getSessionUser();
-            if (localUser) await fetchUserData(localUser.uid);
+            setUid(null);
           }
           setLoading(false);
         });
       } else {
-        const localUser = getSessionUser();
-        if (localUser) await fetchUserData(localUser.uid);
         setLoading(false);
       }
     };

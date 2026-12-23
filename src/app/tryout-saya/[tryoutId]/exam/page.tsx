@@ -8,8 +8,6 @@ import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, getDocs, query, orderBy } from 'firebase/firestore';
 import { startTryoutSession, finishTryoutSession } from '@/lib/firebase/userService';
-
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import Swal from 'sweetalert2';
 
 export default function TryoutExamPage() {
@@ -210,23 +208,12 @@ export default function TryoutExamPage() {
         if (user) {
           setupExam(user.uid, user.email!, user.displayName || user.email!.split('@')[0], user.photoURL);
         } else {
-          const localUser = getSessionUser();
-          if (localUser) {
-            setupExam(localUser.uid, localUser.email, localUser.email.split('@')[0], undefined);
-          } else {
-            router.push('/login');
-          }
+          router.push('/login');
         }
       });
       return () => unsubscribe();
     } else {
-      // Fallback for no auth client
-      const localUser = getSessionUser();
-      if (localUser) {
-        setupExam(localUser.uid, localUser.email, localUser.email.split('@')[0], undefined);
-      } else {
-        router.push('/login');
-      }
+      router.push('/login');
     }
   }, [params.tryoutId, initializeExam, setPhase, router]);
 

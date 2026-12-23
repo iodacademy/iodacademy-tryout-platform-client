@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { ArrowRight, ChevronLeft, Layers, CheckCircle2, RotateCcw, BookOpen, Target, History, Trophy, FileSearch, ChevronDown, ChevronUp, Lock } from 'lucide-react';
@@ -109,17 +108,11 @@ export default function DaftarPaketSoalPage() {
     if (auth) {
       const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         if (firebaseUser) fetchData(firebaseUser.uid);
-        else {
-          const localUser = getSessionUser();
-          if (localUser) fetchData(localUser.uid);
-          else router.push('/login');
-        }
+        else router.push('/login');
       });
       return () => unsubscribe();
     } else {
-      const localUser = getSessionUser();
-      if (localUser) fetchData(localUser.uid);
-      else router.push('/login');
+      router.push('/login');
     }
   }, [params.tryoutId, router]);
 

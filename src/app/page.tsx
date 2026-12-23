@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { hasClientAuthSession } from '@/lib/auth/sessionClient';
+import { checkServerAuthSession, clearLegacyLocalSession } from '@/lib/auth/sessionClient';
 import { GraduationCap, ArrowRight, ShieldCheck, Zap, Sparkles } from 'lucide-react';
 import PricingSection from '@/components/pricing/PricingSection';
 import { useSearchParams } from 'next/navigation';
@@ -28,10 +28,16 @@ function RootPageContent() {
   const [loadingLP, setLoadingLP] = useState(true);
 
   useEffect(() => {
-    const checkAuth = () => {
-      const logged = hasClientAuthSession();
+    let active = true;
+
+    const checkAuth = async () => {
+      clearLegacyLocalSession();
+      const session = await checkServerAuthSession();
+      if (!active) return;
+
+      const logged = session.authenticated;
       setIsLoggedIn(logged);
-      
+
       const view = searchParams.get('view');
       if (logged && view !== 'pricing') {
         router.push('/dashboard');
@@ -46,6 +52,10 @@ function RootPageContent() {
 
     checkAuth();
     fetchMainLandingPage();
+
+    return () => {
+      active = false;
+    };
   }, [router, searchParams]);
 
   const handleLoginClick = () => {

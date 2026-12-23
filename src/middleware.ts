@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { AUTH_SESSION_COOKIE_NAME, AUTH_SESSION_COOKIE_VALUE } from '@/lib/auth/sessionConstants';
+import { AUTH_SESSION_COOKIE_NAME } from '@/lib/auth/sessionConstants';
+import { verifySessionToken } from '@/lib/auth/sessionToken';
 
 const LOGIN_PATH = '/login';
 const DASHBOARD_PATH = '/dashboard';
@@ -22,8 +23,11 @@ const PUBLIC_PREFIXES = [
   '/_next/',     // Next.js internal assets
 ];
 
-const hasAuthSession = (request: NextRequest) =>
-  request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value === AUTH_SESSION_COOKIE_VALUE;
+const hasAuthSession = async (request: NextRequest) => {
+  const rawCookie = request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(rawCookie);
+  return session !== null;
+};
 
 const toPathWithSearch = (pathname: string, search: string) => `${pathname}${search}`;
 
@@ -58,16 +62,16 @@ const buildLoginRedirect = (request: NextRequest, nextPath: string) => {
 const isPublicPath = (pathname: string) => {
   // Cek exact match
   if (PUBLIC_PATHS.includes(pathname)) return true;
-  
+
   // Cek prefix match
   if (PUBLIC_PREFIXES.some(prefix => pathname.startsWith(prefix))) return true;
 
   return false;
 };
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const isLoggedIn = hasAuthSession(request);
+  const isLoggedIn = await hasAuthSession(request);
 
   // 1. Handle legacy path redirects
   const isLegacyDashboardAppPath = pathname === LEGACY_DASHBOARD_APP_PATH || pathname.startsWith(`${LEGACY_DASHBOARD_APP_PATH}/`);
@@ -113,4 +117,4 @@ export const config = {
   matcher: [
     '/((?!_next/static|_next/image|favicon.ico|images/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
-};
+};

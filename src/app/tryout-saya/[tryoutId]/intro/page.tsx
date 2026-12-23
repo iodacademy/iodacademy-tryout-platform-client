@@ -5,7 +5,6 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import ExamIntro from '@/components/exam/ExamIntro';
 import { useExamStore } from '@/store/examStore';
 import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
-import { getSessionUser } from '@/lib/auth/sessionClient';
 import { getUserProfile } from '@/lib/firebase/userService';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
@@ -151,17 +150,11 @@ export default function TryoutIntroPage() {
     if (auth) {
       const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
         if (firebaseUser) fetchData(firebaseUser.uid);
-        else {
-          const localUser = getSessionUser();
-          if (localUser) fetchData(localUser.uid);
-          else router.push('/login');
-        }
+        else router.push('/login');
       });
       return () => unsubscribe();
     } else {
-      const localUser = getSessionUser();
-      if (localUser) fetchData(localUser.uid);
-      else router.push('/login');
+      router.push('/login');
     }
   }, [params.tryoutId, resetExam, router, paketIdFromUrl]);
 

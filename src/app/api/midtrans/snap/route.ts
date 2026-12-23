@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/firebaseAdmin';
+import { requireAuthenticatedUser } from '@/lib/auth/serverAuth';
 // @ts-ignore
 import midtransClient from 'midtrans-client';
 import * as admin from 'firebase-admin';
@@ -23,11 +24,23 @@ async function getMidtransConfig() {
 
 export async function POST(req: Request) {
   try {
-    const { packageId, uid, userEmail, userName } = await req.json();
-
-    if (!packageId || !uid) {
-      return NextResponse.json({ error: 'Missing parameters' }, { status: 400 });
+    const authUser = await requireAuthenticatedUser(req);
+    if (!authUser) {
+      return NextResponse.json({ error: 'Unauthorized: silakan login terlebih dahulu.' }, { status: 401 });
     }
+
+    const { packageId, uid: bodyUid, userEmail, userName } = await req.json();
+
+    if (!packageId) {
+      return NextResponse.json({ error: 'Missing packageId' }, { status: 400 });
+    }
+
+    if (bodyUid && bodyUid !== authUser.uid) {
+      return NextResponse.json({ error: 'Forbidden: uid tidak sesuai sesi login.' }, { status: 403 });
+    }
+
+    const uid = authUser.uid;
+    const resolvedEmail = authUser.email || userEmail || 'siswa@example.com';
 
     const adminDb = getAdminDb();
     const pkgRef = adminDb.collection('packages').doc(packageId);
@@ -65,7 +78,7 @@ export async function POST(req: Request) {
       },
       customer_details: {
         first_name: userName || 'Siswa',
-        email: userEmail || 'siswa@example.com',
+        email: resolvedEmail,
       },
       item_details: [{
         id: pkgData?.midtransItemId || packageId,

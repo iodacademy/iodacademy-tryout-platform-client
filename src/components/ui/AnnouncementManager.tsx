@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { announcementService } from "@/lib/firebase/announcementService";
-import { getSessionUser } from "@/lib/auth/sessionClient";
+import { onAuthStateChanged } from "firebase/auth";
+import { getAuthClient } from "@/lib/firebase/firebaseClient";
 import { X } from "lucide-react";
 import { showSuccess, showError } from "@/lib/swal";
 
@@ -13,7 +14,15 @@ export default function AnnouncementManager() {
   const [activePopups, setActivePopups] = useState<any[]>([]);
 
   useEffect(() => {
-    setUser(getSessionUser());
+    const auth = getAuthClient();
+    if (!auth) {
+      setUser(null);
+      return;
+    }
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser ? { uid: firebaseUser.uid, email: firebaseUser.email || '' } : null);
+    });
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
