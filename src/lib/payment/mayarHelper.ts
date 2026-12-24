@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { getAdminDb } from '@/lib/firebase/firebaseAdmin';
 import { CheckoutResult, generateOrderId, savePendingTransaction } from './paymentGateway';
 
@@ -107,10 +108,12 @@ export async function createMayarCheckout(params: {
   }
 
   const invoiceUrl = result.data.link;
-  const mayarTransactionId = result.data.transactionId;
+  const mayarInvoiceId = result.data.id ? String(result.data.id) : undefined;
+  const mayarTransactionId = result.data.transactionId ? String(result.data.transactionId) : undefined;
 
   console.log('[MAYAR] ✅ Invoice created:', {
     invoiceUrl,
+    mayarInvoiceId,
     mayarTransactionId,
     orderId,
   });
@@ -129,6 +132,7 @@ export async function createMayarCheckout(params: {
     gateway: 'mayar',
     gatewayMode: params.mode,
     invoiceUrl,
+    mayarInvoiceId,
     mayarTransactionId,
   });
 
@@ -138,4 +142,143 @@ export async function createMayarCheckout(params: {
     orderId,
     invoiceUrl,
   };
+}
+
+function timingSafeMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+/**
+ * Verifies an incoming Mayar webhook request using MAYAR_WEBHOOK_SECRET
+ * (supports ?token=... query parameter, callback token headers, or HMAC-SHA256 signature header).
+ */
+export function verifyMayarWebhookRequest(req: Request, rawBody: string): boolean {
+  const secret = process.env.MAYAR_WEBHOOK_SECRET || process.env.MAYAR_WEBHOOK_TOKEN;
+  if (!secret) {
+    console.error('[MAYAR-WEBHOOK] MAYAR_WEBHOOK_SECRET / MAYAR_WEBHOOK_TOKEN belum dikonfigurasi');
+    return false;
+  }
+
+  try {
+    const queryToken = new URL(req.url).searchParams.get('token');
+    if (queryToken && timingSafeMatch(queryToken.trim(), secret)) {
+      return true;
+    }
+  } catch {
+    // Ignore malformed URL
+  }
+
+  const tokenHeader =
+    req.headers.get('x-callback-token') ||
+    req.headers.get('x-mayar-token') ||
+    req.headers.get('x-webhook-token');
+
+  if (tokenHeader && timingSafeMatch(tokenHeader.trim(), secret)) {
+    return true;
+  }
+
+  const signatureHeader = req.headers.get('x-mayar-signature');
+  if (signatureHeader) {
+    const expectedHmac = crypto
+      .createHmac('sha256', secret)
+      .update(rawBody, 'utf8')
+      .digest('hex');
+    const providedSig = signatureHeader.trim().replace(/^sha256=/i, '').toLowerCase();
+    if (timingSafeMatch(providedSig, expectedHmac)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function extractMayarPaidAmount(data: Record<string, any>): number | null {
+  const candidates = [
+    data.amount,
+    data.credit,
+    data.totalAmount,
+    Array.isArray(data.transactions) ? data.transactions[0]?.amount : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (candidate !== undefined && candidate !== null && candidate !== '') {
+      const num = Number(candidate);
+      if (!Number.isNaN(num)) {
+        return num;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Queries Mayar API directly to verify whether a transaction/invoice is genuinely paid.
+ */
+export async function verifyMayarPaymentStatus(params: {
+  mayarInvoiceId?: string;
+  mayarTransactionId?: string;
+  expectedAmount?: number;
+  mode: 'sandbox' | 'production';
+}): Promise<{ paid: boolean; status: string }> {
+  const apiKey = getMayarApiKey(params.mode);
+  const baseUrl = getMayarBaseUrl(params.mode);
+
+  const candidatePaths: string[] = [];
+  if (params.mayarInvoiceId) {
+    candidatePaths.push(`/hl/v1/invoice/${encodeURIComponent(params.mayarInvoiceId)}`);
+  }
+  if (params.mayarTransactionId) {
+    candidatePaths.push(`/hl/v1/transaction/${encodeURIComponent(params.mayarTransactionId)}`);
+    if (!params.mayarInvoiceId) {
+      // Fallback for legacy pending transactions that only saved mayarTransactionId
+      candidatePaths.push(`/hl/v1/invoice/${encodeURIComponent(params.mayarTransactionId)}`);
+    }
+  }
+
+  if (candidatePaths.length === 0) {
+    return { paid: false, status: 'missing_identifier' };
+  }
+
+  for (const path of candidatePaths) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (response.status === 404) {
+      continue;
+    }
+
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.data) {
+      return { paid: false, status: `api_error_${response.status}` };
+    }
+
+    const rawStatus = String(result.data.status || '').toLowerCase();
+    const isPaidStatus = rawStatus === 'paid' || rawStatus === 'settled' || rawStatus === 'success' || result.data.isPaid === true;
+
+    if (!isPaidStatus) {
+      return { paid: false, status: rawStatus || 'unpaid' };
+    }
+
+    if (typeof params.expectedAmount === 'number' && params.expectedAmount > 0) {
+      const paidAmount = extractMayarPaidAmount(result.data);
+      if (paidAmount === null) {
+        return { paid: false, status: 'amount_missing' };
+      }
+      if (paidAmount < params.expectedAmount) {
+        return { paid: false, status: 'amount_mismatch' };
+      }
+    }
+
+    return { paid: true, status: rawStatus || 'paid' };
+  }
+
+  return { paid: false, status: 'not_found' };
 }

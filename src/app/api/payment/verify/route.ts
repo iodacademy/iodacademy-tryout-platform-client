@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/firebaseAdmin';
 import { processPaymentSuccess } from '@/lib/payment/paymentGateway';
+import { verifyMayarPaymentStatus } from '@/lib/payment/mayarHelper';
 
 /**
  * POST /api/payment/verify
  * Called from /payment-success page after Mayar redirects user back.
- * Acts as a fallback in case webhook didn't fire (common in sandbox).
+ * Verifies the actual payment status directly with Mayar API before settling.
  */
 export async function POST(req: Request) {
   try {
@@ -46,12 +47,38 @@ export async function POST(req: Request) {
     const uid = txData.uid;
     const packageId = txData.packageId;
     const activePeriod = txData.activePeriod;
+    const mayarInvoiceId = txData.mayarInvoiceId;
+    const mayarTransactionId = txData.mayarTransactionId;
 
     if (!uid) {
       return NextResponse.json({ error: 'Missing uid in transaction' }, { status: 400 });
     }
 
-    console.log('[VERIFY] Processing payment success for orderId:', orderId, 'uid:', uid);
+    if (!mayarInvoiceId && !mayarTransactionId) {
+      return NextResponse.json({ error: 'Missing mayarInvoiceId / mayarTransactionId in transaction' }, { status: 400 });
+    }
+
+    const mode = txData.gatewayMode === 'production' ? 'production' : 'sandbox';
+    const verification = await verifyMayarPaymentStatus({
+      mayarInvoiceId,
+      mayarTransactionId,
+      expectedAmount: txData.amount,
+      mode,
+    });
+
+    if (!verification.paid) {
+      console.warn('[VERIFY] Payment not confirmed by Mayar:', orderId, verification.status);
+      return NextResponse.json(
+        {
+          status: 'unpaid',
+          mayarStatus: verification.status,
+          error: 'Pembayaran belum dikonfirmasi lunas oleh Mayar',
+        },
+        { status: 402 }
+      );
+    }
+
+    console.log('[VERIFY] Processing verified payment success for orderId:', orderId, 'uid:', uid);
 
     await processPaymentSuccess({ orderId, uid, packageId, activePeriod });
 
