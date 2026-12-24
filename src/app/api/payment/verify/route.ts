@@ -47,18 +47,20 @@ export async function POST(req: Request) {
     const uid = txData.uid;
     const packageId = txData.packageId;
     const activePeriod = txData.activePeriod;
+    const mayarInvoiceId = txData.mayarInvoiceId;
     const mayarTransactionId = txData.mayarTransactionId;
 
     if (!uid) {
       return NextResponse.json({ error: 'Missing uid in transaction' }, { status: 400 });
     }
 
-    if (!mayarTransactionId) {
-      return NextResponse.json({ error: 'Missing mayarTransactionId in transaction' }, { status: 400 });
+    if (!mayarInvoiceId && !mayarTransactionId) {
+      return NextResponse.json({ error: 'Missing mayarInvoiceId / mayarTransactionId in transaction' }, { status: 400 });
     }
 
     const mode = txData.gatewayMode === 'production' ? 'production' : 'sandbox';
     const verification = await verifyMayarPaymentStatus({
+      mayarInvoiceId,
       mayarTransactionId,
       expectedAmount: txData.amount,
       mode,
