@@ -76,6 +76,7 @@ export async function savePendingTransaction(params: {
   gatewayMode: string;
   snapToken?: string;
   invoiceUrl?: string;
+  mayarInvoiceId?: string;
   mayarTransactionId?: string;
 }) {
   const adminDb = getAdminDb();
@@ -96,6 +97,7 @@ export async function savePendingTransaction(params: {
     // Gateway-specific fields
     ...(params.snapToken && { snapToken: params.snapToken }),
     ...(params.invoiceUrl && { invoiceUrl: params.invoiceUrl }),
+    ...(params.mayarInvoiceId && { mayarInvoiceId: params.mayarInvoiceId }),
     ...(params.mayarTransactionId && { mayarTransactionId: params.mayarTransactionId }),
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
