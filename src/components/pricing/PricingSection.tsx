@@ -11,6 +11,7 @@ import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
 import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
+import { promptMayarRedirect } from '@/lib/payment/mayarRedirect';
 
 type PackageData = {
   id: string;
@@ -27,6 +28,7 @@ type PackageData = {
 export default function PricingSection({ isDashboard = false }: { isDashboard?: boolean }) {
   const [packages, setPackages] = useState<PackageData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState({ hours: 10, minutes: 30, seconds: 16 });
 
   useEffect(() => {
@@ -60,7 +62,11 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
   useEffect(() => {
     const fetchPackages = async () => {
       const db = getFirestoreClient();
-      if (!db) return;
+      if (!db) {
+        setFetchError('Koneksi database belum tersedia. Silakan muat ulang halaman.');
+        setLoading(false);
+        return;
+      }
 
       try {
         const q = query(collection(db, 'packages'), where('isActive', '==', true));
@@ -77,6 +83,7 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
         setPackages(pkgList);
       } catch (err) {
         console.error("Error fetching packages:", err);
+        setFetchError('Gagal memuat paket belajar. Silakan coba lagi.');
       } finally {
         setLoading(false);
       }
@@ -90,6 +97,16 @@ export default function PricingSection({ isDashboard = false }: { isDashboard?: 
       <div className="py-20 flex flex-col items-center justify-center text-slate-400">
         <Loader2 className="w-10 h-10 animate-spin mb-4" />
         <p className="text-sm font-medium tracking-wide uppercase">Memuat Paket Belajar...</p>
+      </div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="p-10 max-w-4xl mx-auto">
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-8 text-center">
+          <p className="text-sm font-semibold text-red-700">{fetchError}</p>
+        </div>
       </div>
     );
   }
@@ -374,21 +391,7 @@ function PackageCard({ id, name, subtitle, originalPrice, price, perTryout, disc
         }
 
       } else if (data.type === 'redirect' && data.gateway === 'mayar') {
-        // Mayar redirect flow — open invoice in new tab
-        Swal.fire({
-          title: 'Halaman Pembayaran Siap',
-          html: `<p class="text-sm text-slate-600">Kamu akan diarahkan ke halaman pembayaran <strong>Mayar</strong> untuk menyelesaikan transaksi.</p>`,
-          icon: 'info',
-          confirmButtonText: 'Buka Halaman Pembayaran',
-          confirmButtonColor: '#1d4ed8',
-          showCancelButton: true,
-          cancelButtonText: 'Batal',
-        }).then((result) => {
-          if (result.isConfirmed && data.invoiceUrl) {
-            window.open(data.invoiceUrl, '_blank');
-          }
-        });
-
+        promptMayarRedirect(data.invoiceUrl);
       } else {
         Swal.fire('Error', 'Tipe pembayaran tidak dikenali.', 'error');
       }
