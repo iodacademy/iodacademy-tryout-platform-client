@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 export type ExamPhase = 'intro' | 'exam';
 
-// Struktur soal dari Firestore yang disederhanakan untuk store
+// Struktur soal yang disanitasi untuk browser (tanpa kunci jawaban/bobot)
 export interface ExamQuestion {
   id: string;
   text: string;
@@ -14,14 +14,10 @@ export interface ExamQuestion {
     image?: string;
     url?: string;
     externalUrl?: string;
-    score?: number;
-    isCorrect?: boolean;
   }[];
   scoringType: string;
   subtestId: string;
   jenisTestId: string;
-  correctIndex?: number | null;
-  weightedScores?: number[] | null;
 }
 
 export interface SubtestInfo {

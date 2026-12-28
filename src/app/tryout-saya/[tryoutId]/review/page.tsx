@@ -2,9 +2,8 @@
 
 import { useEffect, useState, Suspense, useMemo } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
-import { getAuthClient, getFirestoreClient } from '@/lib/firebase/firebaseClient';
+import { getAuthClient } from '@/lib/firebase/firebaseClient';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, getDocs, collection, query, orderBy, updateDoc } from 'firebase/firestore';
 import {
   CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight,
   BookOpen, FileVideo, FileText, AlertCircle, Lock, Unlock, AlertTriangle
@@ -109,7 +108,7 @@ function QuestionCard({ question, userAnswerIdx, index, showAnswerKey, attemptNu
             <Lock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
             <p className="text-xs text-amber-800">
               <strong>Kunci jawaban tersembunyi.</strong>{' '}
-              {remaining > 0 ? `Masih ada ${remaining} percobaan lagi — pelajari pembahasannya dulu!` : 'Kunci tampil setelah percobaan terakhir.'}
+              {remaining > 0 ? `Masih ada ${remaining} percobaan lagi — selesaikan percobaan tersisa atau buka kunci untuk melihat jawaban & pembahasan.` : 'Kunci jawaban dan pembahasan tampil setelah percobaan terakhir.'}
             </p>
           </div>
         )}
@@ -181,50 +180,67 @@ function ReviewContent() {
   const [revealedPakets, setRevealedPakets] = useState<Record<string, boolean>>({});
   const [showModal, setShowModal] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
-  const [uid, setUid] = useState<string | null>(null);
 
   useEffect(() => {
-    const db = getFirestoreClient();
     const auth = getAuthClient();
-    if (!db) { setError('Sistem bermasalah.'); setLoading(false); return; }
+    if (!auth) { router.push('/login'); return; }
     if (!sessionId) { setError('Session ID tidak ditemukan.'); setLoading(false); return; }
 
-    const fetchAll = async (currentUid: string) => {
-      setUid(currentUid);
+    let isCancelled = false;
+
+    const fetchAll = async () => {
       try {
-        const sessionSnap = await getDoc(doc(db, 'users', currentUid, 'tryoutSessions', sessionId));
-        if (!sessionSnap.exists()) { setError('Data sesi tidak ditemukan.'); setLoading(false); return; }
-        const session = sessionSnap.data();
-        setSessionData(session);
+        const firebaseUser = auth.currentUser;
+        if (!firebaseUser) {
+          router.push('/login');
+          return;
+        }
+        const idToken = await firebaseUser.getIdToken();
+        const res = await fetch('/api/exam/review', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          credentials: 'include',
+          body: JSON.stringify({
+            tryoutId: params.tryoutId,
+            sessionId,
+            action: 'get',
+          }),
+        });
+        const payload = await res.json();
+        if (isCancelled) return;
 
-        const tryoutId = params.tryoutId;
-        const paketId = session.paketId;
+        if (!res.ok) {
+          setError(payload?.error || 'Gagal memuat pembahasan.');
+          return;
+        }
 
-        const [tryoutSnap, questionsSnap, activeSnap] = await Promise.all([
-          getDoc(doc(db, 'tryouts', tryoutId)),
-          getDocs(query(collection(db, 'tryouts', tryoutId, 'pakets', paketId, 'questions'), orderBy('orderIndex', 'asc'))),
-          getDoc(doc(db, 'users', currentUid, 'activeTryouts', tryoutId)),
-        ]);
-
-        if (tryoutSnap.exists()) setTryoutData({ id: tryoutSnap.id, ...tryoutSnap.data() });
-        if (activeSnap.exists()) setRevealedPakets(activeSnap.data().revealedPakets || {});
-        setQuestions(questionsSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+        setSessionData(payload.sessionData);
+        setTryoutData(payload.tryoutData);
+        setRevealedPakets(payload.revealedPakets || {});
+        setQuestions(payload.questions || []);
       } catch (err: any) {
-        setError('Gagal memuat: ' + err.message);
+        if (!isCancelled) {
+          setError('Gagal memuat: ' + err.message);
+        }
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    if (auth) {
-      const unsub = onAuthStateChanged(auth, user => {
-        if (user) fetchAll(user.uid);
-        else router.push('/login');
-      });
-      return () => unsub();
-    } else {
-      router.push('/login');
-    }
+    const unsub = onAuthStateChanged(auth, user => {
+      if (user) fetchAll();
+      else router.push('/login');
+    });
+
+    return () => {
+      isCancelled = true;
+      unsub();
+    };
   }, [params.tryoutId, sessionId, router]);
 
   const attemptNumber: number = sessionData?.attemptNumber ?? 1;
@@ -236,15 +252,37 @@ function ReviewContent() {
   const remainingAttempts = maxAttempts - attemptNumber;
 
   const handleUnlock = async () => {
-    if (!uid || !paketId) return;
+    if (!paketId || !sessionId) return;
     setUnlocking(true);
     try {
-      const db = getFirestoreClient();
-      if (!db) return;
-      await updateDoc(doc(db, 'users', uid, 'activeTryouts', params.tryoutId), {
-        [`revealedPakets.${paketId}`]: true,
+      const auth = getAuthClient();
+      const firebaseUser = auth?.currentUser;
+      if (!firebaseUser) {
+        router.push('/login');
+        return;
+      }
+
+      const idToken = await firebaseUser.getIdToken();
+      const res = await fetch('/api/exam/review', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          tryoutId: params.tryoutId,
+          sessionId,
+          action: 'unlock',
+        }),
       });
-      setRevealedPakets(prev => ({ ...prev, [paketId]: true }));
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Gagal membuka kunci.');
+      }
+
+      setRevealedPakets(payload.revealedPakets || { ...revealedPakets, [paketId]: true });
+      setQuestions(payload.questions || []);
       setShowModal(false);
     } catch (err: any) {
       alert('Gagal membuka kunci: ' + err.message);
@@ -350,9 +388,9 @@ function ReviewContent() {
             <div className="flex items-start gap-3 min-w-0">
               <Lock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-bold text-amber-800">Kunci jawaban dikunci</p>
+                <p className="text-sm font-bold text-amber-800">Kunci jawaban &amp; pembahasan dikunci</p>
                 <p className="text-xs text-amber-700 mt-0.5">
-                  Kamu masih punya <strong>{remainingAttempts} percobaan</strong> tersisa. Pelajari pembahasannya lalu coba lagi!
+                  Kamu masih punya <strong>{remainingAttempts} percobaan</strong> tersisa. Selesaikan percobaan tersisa atau buka kunci untuk melihat jawaban &amp; pembahasan.
                   Kunci akan otomatis terbuka di percobaan ke-{maxAttempts}.
                 </p>
               </div>
