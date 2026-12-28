@@ -8,6 +8,7 @@ import { getFirestoreClient } from '@/lib/firebase/firebaseClient';
 import { getClientIdToken, waitForFirebaseUser } from '@/lib/auth/sessionClient';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import Swal from 'sweetalert2';
+import { escapeHtml } from '@/lib/swal';
 import { loadMidtransSnap } from '@/lib/midtrans/loadSnap';
 import { promptMayarRedirect } from '@/lib/payment/mayarRedirect';
 
@@ -106,10 +107,10 @@ export default function BeliKuotaPage() {
                 html: `
                   <div style="text-align:center; padding: 8px 0">
                     <p style="font-size:15px; color:#334155; margin-bottom:8px">
-                      Selamat, kamu telah membeli <strong>${p.name}</strong>!
+                      Selamat, kamu telah membeli <strong>${escapeHtml(p.name)}</strong>!
                     </p>
                     <p style="color:#475569; font-size:14px; margin-bottom:10px">
-                      Kamu mendapatkan <strong style="color:#1d4ed8; font-size:18px">${p.quotaAmount || '?'} Diamond 💎</strong>.
+                      Kamu mendapatkan <strong style="color:#1d4ed8; font-size:18px">${escapeHtml(p.quotaAmount || '?')} Diamond 💎</strong>.
                     </p>
                     <p style="color:#64748b; font-size:13px; line-height:1.5; margin-bottom:20px; font-style:italic">
                       Yuk, segera tukarkan Diamond kamu dengan Tryout pilihanmu dan mulai belajar sekarang! 🚀
