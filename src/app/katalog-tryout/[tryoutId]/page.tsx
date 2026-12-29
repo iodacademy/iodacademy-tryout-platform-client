@@ -10,6 +10,7 @@ import { doc, getDoc, collection, getDocs } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { BookOpen, Gem, ShieldCheck, Zap, ArrowLeft, Clock, FileText, CheckCircle2, Target } from 'lucide-react';
 import Swal from 'sweetalert2';
+import { escapeHtml } from '@/lib/swal';
 import Link from 'next/link';
 
 export default function TryoutDetailPage() {
@@ -157,7 +158,7 @@ export default function TryoutDetailPage() {
             </div>
           </div>
           <h3 class="text-xl font-black text-slate-900 mb-1">Tukar Diamond</h3>
-          <p class="text-sm text-slate-500 mb-6 px-4">Kategori:<br/><span class="font-bold text-slate-700">${tryout.name}</span></p>
+          <p class="text-sm text-slate-500 mb-6 px-4">Kategori:<br/><span class="font-bold text-slate-700">${escapeHtml(tryout.name)}</span></p>
           
           <div class="bg-slate-50 p-5 rounded-3xl border border-slate-100 mb-6 mx-2 shadow-sm">
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Pilih Jumlah Tryout</label>
@@ -265,7 +266,7 @@ export default function TryoutDetailPage() {
             </div>
           </div>
           <h3 class="text-xl font-black text-slate-900 mb-1">Tambah Tryout</h3>
-          <p class="text-sm text-slate-500 mb-6 px-4">Kategori:<br/><span class="font-bold text-slate-700">${tryout.name}</span></p>
+          <p class="text-sm text-slate-500 mb-6 px-4">Kategori:<br/><span class="font-bold text-slate-700">${escapeHtml(tryout.name)}</span></p>
           
           <div class="bg-slate-50 p-5 rounded-3xl border border-slate-100 mb-6 mx-2 shadow-sm">
             <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Pilih Jumlah Tryout</label>
