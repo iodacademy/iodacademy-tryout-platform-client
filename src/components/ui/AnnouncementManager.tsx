@@ -7,6 +7,8 @@ import { onAuthStateChanged } from "firebase/auth";
 import { getAuthClient } from "@/lib/firebase/firebaseClient";
 import { X } from "lucide-react";
 import { showSuccess, showError } from "@/lib/swal";
+import { isSafeHttpsUrl } from "@/lib/payment/mayarRedirect";
+import { sanitizeAnnouncementHtml } from "@/lib/utils/sanitizeAnnouncementHtml";
 
 export default function AnnouncementManager() {
   const pathname = usePathname();
@@ -145,16 +147,16 @@ function PopupRenderer({ popup, onClose, user }: { popup: any, onClose: (force?:
       
       <div 
         className="prose prose-sm max-w-none text-slate-600"
-        dangerouslySetInnerHTML={{ __html: popup.content }}
+        dangerouslySetInnerHTML={{ __html: sanitizeAnnouncementHtml(popup.content) }}
       />
 
       {/* Action Button for Info/Event */}
-      {(popup.contentType === 'info' || popup.contentType === 'event') && popup.actionLink && (
+      {(popup.contentType === 'info' || popup.contentType === 'event') && isSafeHttpsUrl(popup.actionLink) && (
         <div className="pt-4 mt-4 border-t border-slate-100">
           <a 
             href={popup.actionLink} 
             target="_blank" 
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-block w-full text-center bg-primary text-white px-6 py-2.5 rounded-xl font-bold hover:bg-blue-600 transition-colors shadow-md shadow-blue-500/20"
           >
             {popup.actionText || 'Klik Disini'}
