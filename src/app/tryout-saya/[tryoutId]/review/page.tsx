@@ -8,6 +8,8 @@ import {
   CheckCircle2, XCircle, MinusCircle, ChevronLeft, ChevronRight,
   BookOpen, FileVideo, FileText, AlertCircle, Lock, Unlock, AlertTriangle
 } from 'lucide-react';
+import Swal from 'sweetalert2';
+import { isSafeHttpsUrl } from '@/lib/payment/mayarRedirect';
 
 const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
 type QuestionStatus = 'correct' | 'wrong' | 'unanswered';
@@ -41,7 +43,18 @@ function QuestionCard({ question, userAnswerIdx, index, showAnswerKey, attemptNu
   const status = getStatus(question, userAnswerIdx, showAnswerKey);
   const cfg = SCFG[showAnswerKey ? status : 'unanswered'];
   const StatusIcon = cfg.icon;
-  const hasExp = question.explanation || question.explanationMedia?.image || question.explanationMedia?.video || question.explanationMedia?.document;
+  const safeVideoUrl = isSafeHttpsUrl(question.explanationMedia?.video)
+    ? question.explanationMedia.video
+    : null;
+  const safeDocumentUrl = isSafeHttpsUrl(question.explanationMedia?.document)
+    ? question.explanationMedia.document
+    : null;
+  const hasExp = Boolean(
+    question.explanation ||
+    question.explanationMedia?.image ||
+    safeVideoUrl ||
+    safeDocumentUrl
+  );
   const remaining = maxAttempts - attemptNumber;
 
   return (
@@ -125,8 +138,8 @@ function QuestionCard({ question, userAnswerIdx, index, showAnswerKey, attemptNu
             <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest">📖 Pembahasan</p>
             {question.explanation && <p className="text-sm text-blue-900 leading-relaxed whitespace-pre-wrap">{question.explanation}</p>}
             {question.explanationMedia?.image && <img src={question.explanationMedia.image} alt="" className="max-w-full rounded-xl max-h-64 object-contain" />}
-            {question.explanationMedia?.video && <a href={question.explanationMedia.video} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 underline"><FileVideo className="w-4 h-4 shrink-0" />Tonton Video Pembahasan</a>}
-            {question.explanationMedia?.document && <a href={question.explanationMedia.document} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 underline"><FileText className="w-4 h-4 shrink-0" />Buka Dokumen Pembahasan</a>}
+            {safeVideoUrl && <a href={safeVideoUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 underline"><FileVideo className="w-4 h-4 shrink-0" />Tonton Video Pembahasan</a>}
+            {safeDocumentUrl && <a href={safeDocumentUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 underline"><FileText className="w-4 h-4 shrink-0" />Buka Dokumen Pembahasan</a>}
           </div>
         )}
       </div>
@@ -285,7 +298,12 @@ function ReviewContent() {
       setQuestions(payload.questions || []);
       setShowModal(false);
     } catch (err: any) {
-      alert('Gagal membuka kunci: ' + err.message);
+      await Swal.fire({
+        icon: 'error',
+        title: 'Gagal Membuka Kunci',
+        text: err?.message || 'Terjadi kesalahan saat membuka kunci jawaban.',
+        confirmButtonColor: '#1d4ed8',
+      });
     } finally {
       setUnlocking(false);
     }
@@ -384,7 +402,7 @@ function ReviewContent() {
       {/* Banner info */}
       {!showAnswerKey && (
         <div className="max-w-4xl mx-auto px-4 pt-4">
-          <div className="flex items-center justify-between gap-4 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
             <div className="flex items-start gap-3 min-w-0">
               <Lock className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
               <div>
@@ -397,7 +415,7 @@ function ReviewContent() {
             </div>
             <button
               onClick={() => setShowModal(true)}
-              className="shrink-0 flex items-center gap-1.5 px-3 py-2 bg-white border border-amber-300 text-amber-700 hover:bg-amber-100 rounded-xl text-xs font-bold transition"
+              className="w-full sm:w-auto shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 bg-white border border-amber-300 text-amber-700 hover:bg-amber-100 rounded-xl text-xs font-bold transition"
             >
               <Unlock className="w-3.5 h-3.5" /> Buka Sekarang
             </button>
