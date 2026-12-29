@@ -31,7 +31,10 @@ export default function TryoutIntroPage() {
     resetExam();
     const auth = getAuthClient();
     const db = getFirestoreClient();
-    if (!db) return;
+    if (!db) {
+      setLoading(false);
+      return;
+    }
 
     const fetchData = async (uid: string) => {
       try {
@@ -158,7 +161,21 @@ export default function TryoutIntroPage() {
     }
   }, [params.tryoutId, resetExam, router, paketIdFromUrl]);
 
-  if (loading) {
+  const attemptCount = selectedPaketId ? (paketStats.attempts[selectedPaketId] || 0) : 0;
+  const maxAttempts = tryout?.maxAttempts ?? activeData?.maxAttempts ?? 1;
+  const nextAttemptNumber = attemptCount + 1;
+  const canStart = nextAttemptNumber <= maxAttempts;
+  const bestSessionId = selectedPaketId ? paketStats.bestSessionIds[selectedPaketId] : activeData?.bestSessionId;
+  const shouldRedirectToResult = !loading && Boolean(tryout) && !canStart && Boolean(bestSessionId);
+
+  // Redirect di dalam useEffect agar tidak memicu update state saat fase render
+  useEffect(() => {
+    if (shouldRedirectToResult && bestSessionId) {
+      router.replace(`/tryout-saya/${params.tryoutId}/result?sessionId=${bestSessionId}`);
+    }
+  }, [shouldRedirectToResult, bestSessionId, params.tryoutId, router]);
+
+  if (loading || shouldRedirectToResult) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="w-10 h-10 border-4 border-blue-700 border-t-transparent rounded-full animate-spin" />
@@ -175,18 +192,6 @@ export default function TryoutIntroPage() {
         </button>
       </div>
     );
-  }
-
-  const attemptCount = selectedPaketId ? (paketStats.attempts[selectedPaketId] || 0) : 0;
-  const maxAttempts = tryout?.maxAttempts ?? activeData?.maxAttempts ?? 1;
-  const nextAttemptNumber = attemptCount + 1;
-  const canStart = nextAttemptNumber <= maxAttempts;
-  const bestSessionId = selectedPaketId ? paketStats.bestSessionIds[selectedPaketId] : activeData?.bestSessionId;
-
-  // Jika sudah habis attempt, redirect ke hasil
-  if (!canStart && bestSessionId) {
-    router.push(`/tryout-saya/${params.tryoutId}/result?sessionId=${bestSessionId}`);
-    return null;
   }
 
   // UI Pemilihan Paket (Hanya jika belum dipilih)
