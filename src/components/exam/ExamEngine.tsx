@@ -19,6 +19,7 @@ import SubtestTabs from './SubtestTabs';
 import Image from 'next/image';
 
 import Swal from 'sweetalert2';
+import { escapeHtml } from '@/lib/swal';
 import { saveTryoutProgress } from '@/lib/firebase/userService';
 import { isIOSOrSafari } from '@/lib/firebase/firebaseClient';
 
@@ -166,7 +167,7 @@ export default function ExamEngine({ uid, tryout, user, onSubmit, onExit }: Exam
       
       return `
         <div style="padding: 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; text-align: center;">
-          <p style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">${subtest.name}</p>
+          <p style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 4px;">${escapeHtml(subtest.name)}</p>
           <p style="font-size: 18px; font-weight: 800; color: ${isComplete ? '#059669' : '#d97706'}; margin: 0;">${answered}/${total}</p>
         </div>
       `;
