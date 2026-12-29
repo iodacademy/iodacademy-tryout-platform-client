@@ -130,7 +130,7 @@ export default function TryoutDetailPage() {
         cancelButtonText: 'Batal'
       }).then((result) => {
         if (result.isConfirmed) {
-          router.push('/?view=pricing');
+          router.push('/dashboard/top-up-diamond');
         }
       });
       return;
@@ -359,12 +359,17 @@ export default function TryoutDetailPage() {
     });
   }
 
-  // Kalkulasi total durasi dari jenisTests jika scoringConfig.duration tidak diset (atau 0)
+  // Kalkulasi total durasi selaras dengan timer ujian
   let totalDuration = tryout.scoringConfig?.duration || 0;
   if (!totalDuration && tryout.jenisTests) {
     tryout.jenisTests.forEach((jt: any) => {
-      // jt.durationMinutes sudah merupakan TOTAL durasi untuk jenis tes ini
-      totalDuration += jt.durationMinutes || jt.duration || 30;
+      if (jt.hasSubtests && jt.subtests) {
+        jt.subtests.forEach((st: any) => {
+          totalDuration += st.durationMinutes || jt.durationMinutes || st.duration || jt.duration || 30;
+        });
+      } else {
+        totalDuration += jt.durationMinutes || jt.duration || 30;
+      }
     });
   }
   // Fallback terakhir
@@ -407,7 +412,7 @@ export default function TryoutDetailPage() {
               </div>
 
               <div className="shrink-0 flex">
-                <div className="bg-white p-5 rounded-3xl border-2 border-slate-100 shadow-xl shadow-slate-200/50 min-w-[320px] w-full h-full flex flex-col">
+                <div className="bg-white p-5 rounded-3xl border-2 border-slate-100 shadow-xl shadow-slate-200/50 sm:min-w-[320px] w-full h-full flex flex-col">
                   <div className="flex items-center justify-between mb-4 pb-4 border-b border-slate-100">
                     <div>
                       <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Status Anda</p>
